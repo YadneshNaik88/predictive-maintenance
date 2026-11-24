@@ -1,0 +1,496 @@
+{
+  "model": "openai/gpt-oss-120b",
+  "timestamp": 1795513055.9083424,
+  "engine_id": 24,
+  "current_cycle": 186,
+  "inputs": {
+    "engine_id": 24,
+    "current_cycle": 186,
+    "lead_time": 8,
+    "technician_cycles": [
+      100
+    ],
+    "c_pm": 2000.0,
+    "c_fail": 10000.0,
+    "c_down": 100.0,
+    "c_spare": 300.0,
+    "d_pm": 2,
+    "d_fail": 6,
+    "is_fixture": false
+  },
+  "hash": "8fc87be8ccae",
+  "recommendation": {
+    "engine_id": 24,
+    "current_cycle": 186,
+    "predicted_rul": 19.084449768066406,
+    "lower_bound": 13.209948539733887,
+    "upper_bound": 28.804168701171875,
+    "chosen_cycle": 286,
+    "chosen_offset": 100,
+    "prob_fail": null,
+    "cost_rate": null,
+    "escalated": true,
+    "fallback": false,
+    "fallback_reason": null,
+    "retries": 0,
+    "reason": "Engine 24 is currently at cycle 186 with a predicted remaining useful life of 19.1 cycles, and because no technician slots are available before that predicted RUL, we are escalating the maintenance to cycle 286, with a spare arriving at cycle 194.",
+    "rationale_source": "llm"
+  },
+  "events": [
+    {
+      "event": "step_started",
+      "data": {
+        "node": "supervisor",
+        "timestamp": 1795512971.041964
+      },
+      "time": 1795512971.0420063
+    },
+    {
+      "event": "step_started",
+      "data": {
+        "node": "prognostic_agent",
+        "timestamp": 1795512972.7078798
+      },
+      "time": 1795512972.7079272
+    },
+    {
+      "event": "tool_call",
+      "data": {
+        "node": "prognostic_agent",
+        "tool": "predict_rul",
+        "args": {
+          "current_cycle": 186,
+          "engine_id": 24
+        }
+      },
+      "time": 1795512972.7080133
+    },
+    {
+      "event": "tool_result",
+      "data": {
+        "node": "prognostic_agent",
+        "tool": "predict_rul",
+        "result": {
+          "engine_id": 24,
+          "current_cycle": 186,
+          "predicted_rul": 19.084449768066406,
+          "lower_bound": 13.209948539733887,
+          "upper_bound": 28.804168701171875,
+          "uncertainty_width": 15.594220161437988
+        },
+        "enforced_by": "agent"
+      },
+      "time": 1795512972.7080698
+    },
+    {
+      "event": "step_started",
+      "data": {
+        "node": "supervisor",
+        "timestamp": 1795512975.4197276
+      },
+      "time": 1795512975.4197586
+    },
+    {
+      "event": "step_started",
+      "data": {
+        "node": "resource_agent",
+        "timestamp": 1795512985.648316
+      },
+      "time": 1795512985.6483583
+    },
+    {
+      "event": "tool_call",
+      "data": {
+        "node": "resource_agent",
+        "tool": "check_spare_status",
+        "args": {
+          "current_cycle": 186,
+          "lead_time": 8,
+          "order_placed": false
+        }
+      },
+      "time": 1795512985.6484342
+    },
+    {
+      "event": "tool_result",
+      "data": {
+        "node": "resource_agent",
+        "tool": "check_spare_status",
+        "result": {
+          "current_cycle": 186,
+          "lead_time": 8,
+          "order_placed": false,
+          "part_arrival_cycle": 194,
+          "is_available_now": false
+        },
+        "enforced_by": "agent"
+      },
+      "time": 1795512985.6484776
+    },
+    {
+      "event": "tool_call",
+      "data": {
+        "node": "resource_agent",
+        "tool": "list_technician_windows",
+        "args": {
+          "current_cycle": 186,
+          "pred_rul": 19.084449768066406,
+          "technician_cycles": [
+            100
+          ]
+        }
+      },
+      "time": 1795512985.6485207
+    },
+    {
+      "event": "tool_result",
+      "data": {
+        "node": "resource_agent",
+        "tool": "list_technician_windows",
+        "result": {
+          "current_cycle": 186,
+          "predicted_rul": 19.084449768066406,
+          "max_offset": 19,
+          "part_arrival_cycle": 194,
+          "feasible_offsets": [],
+          "candidate_windows": [
+            {
+              "start_cycle": 186,
+              "offset_s": 0,
+              "feasible": false,
+              "part_ready": false,
+              "part_arrival": 194,
+              "tech_ready": false
+            },
+            {
+              "start_cycle": 187,
+              "offset_s": 1,
+              "feasible": false,
+              "part_ready": false,
+              "part_arrival": 194,
+              "tech_ready": false
+            },
+            {
+              "start_cycle": 188,
+              "offset_s": 2,
+              "feasible": false,
+              "part_ready": false,
+              "part_arrival": 194,
+              "tech_ready": false
+            },
+            {
+              "start_cycle": 189,
+              "offset_s": 3,
+              "feasible": false,
+              "part_ready": false,
+              "part_arrival": 194,
+              "tech_ready": false
+            },
+            {
+              "start_cycle": 190,
+              "offset_s": 4,
+              "feasible": false,
+              "part_ready": false,
+              "part_arrival": 194,
+              "tech_ready": false
+            },
+            {
+              "start_cycle": 191,
+              "offset_s": 5,
+              "feasible": false,
+              "part_ready": false,
+              "part_arrival": 194,
+              "tech_ready": false
+            },
+            {
+              "start_cycle": 192,
+              "offset_s": 6,
+              "feasible": false,
+              "part_ready": false,
+              "part_arrival": 194,
+              "tech_ready": false
+            },
+            {
+              "start_cycle": 193,
+              "offset_s": 7,
+              "feasible": false,
+              "part_ready": false,
+              "part_arrival": 194,
+              "tech_ready": false
+            },
+            {
+              "start_cycle": 194,
+              "offset_s": 8,
+              "feasible": false,
+              "part_ready": true,
+              "part_arrival": 194,
+              "tech_ready": false
+            },
+            {
+              "start_cycle": 195,
+              "offset_s": 9,
+              "feasible": false,
+              "part_ready": true,
+              "part_arrival": 194,
+              "tech_ready": false
+            },
+            {
+              "start_cycle": 196,
+              "offset_s": 10,
+              "feasible": false,
+              "part_ready": true,
+              "part_arrival": 194,
+              "tech_ready": false
+            },
+            {
+              "start_cycle": 197,
+              "offset_s": 11,
+              "feasible": false,
+              "part_ready": true,
+              "part_arrival": 194,
+              "tech_ready": false
+            },
+            {
+              "start_cycle": 198,
+              "offset_s": 12,
+              "feasible": false,
+              "part_ready": true,
+              "part_arrival": 194,
+              "tech_ready": false
+            },
+            {
+              "start_cycle": 199,
+              "offset_s": 13,
+              "feasible": false,
+              "part_ready": true,
+              "part_arrival": 194,
+              "tech_ready": false
+            },
+            {
+              "start_cycle": 200,
+              "offset_s": 14,
+              "feasible": false,
+              "part_ready": true,
+              "part_arrival": 194,
+              "tech_ready": false
+            },
+            {
+              "start_cycle": 201,
+              "offset_s": 15,
+              "feasible": false,
+              "part_ready": true,
+              "part_arrival": 194,
+              "tech_ready": false
+            },
+            {
+              "start_cycle": 202,
+              "offset_s": 16,
+              "feasible": false,
+              "part_ready": true,
+              "part_arrival": 194,
+              "tech_ready": false
+            },
+            {
+              "start_cycle": 203,
+              "offset_s": 17,
+              "feasible": false,
+              "part_ready": true,
+              "part_arrival": 194,
+              "tech_ready": false
+            },
+            {
+              "start_cycle": 204,
+              "offset_s": 18,
+              "feasible": false,
+              "part_ready": true,
+              "part_arrival": 194,
+              "tech_ready": false
+            },
+            {
+              "start_cycle": 205,
+              "offset_s": 19,
+              "feasible": false,
+              "part_ready": true,
+              "part_arrival": 194,
+              "tech_ready": false
+            }
+          ]
+        },
+        "enforced_by": "agent"
+      },
+      "time": 1795512985.6486506
+    },
+    {
+      "event": "step_started",
+      "data": {
+        "node": "supervisor",
+        "timestamp": 1795512988.6091454
+      },
+      "time": 1795512988.6091938
+    },
+    {
+      "event": "step_started",
+      "data": {
+        "node": "escalation",
+        "timestamp": 1795512988.6103704
+      },
+      "time": 1795512988.6104164
+    },
+    {
+      "event": "validator",
+      "data": {
+        "status": "ESCALATION_TRIGGERED",
+        "chosen_cycle": 286,
+        "reason": "ESCALATION: No feasible maintenance window within predicted RUL 19.1. Secured earliest window at cycle 286."
+      },
+      "time": 1795512988.6104875
+    },
+    {
+      "event": "step_started",
+      "data": {
+        "node": "supervisor",
+        "timestamp": 1795512990.8594832
+      },
+      "time": 1795512990.8595183
+    },
+    {
+      "event": "step_started",
+      "data": {
+        "node": "validator",
+        "timestamp": 1795512990.860265
+      },
+      "time": 1795512990.8602927
+    },
+    {
+      "event": "validator",
+      "data": {
+        "status": "PASSED",
+        "proposed_cycle": 286,
+        "reason": null,
+        "fallback": false
+      },
+      "time": 1795512990.8603408
+    },
+    {
+      "event": "step_started",
+      "data": {
+        "node": "supervisor",
+        "timestamp": 1795512993.4766667
+      },
+      "time": 1795512993.476732
+    },
+    {
+      "event": "step_started",
+      "data": {
+        "node": "resource_agent",
+        "timestamp": 1795513014.2264352
+      },
+      "time": 1795513014.2264645
+    },
+    {
+      "event": "tool_call",
+      "data": {
+        "node": "resource_agent",
+        "tool": "reserve_window",
+        "args": {
+          "start_cycle": 286
+        }
+      },
+      "time": 1795513014.226516
+    },
+    {
+      "event": "tool_result",
+      "data": {
+        "node": "resource_agent",
+        "tool": "reserve_window",
+        "result": {
+          "start_cycle": 286,
+          "duration": 2,
+          "reserved": true,
+          "status": "RESERVED"
+        },
+        "enforced_by": "agent"
+      },
+      "time": 1795513014.2265453
+    },
+    {
+      "event": "tool_call",
+      "data": {
+        "node": "resource_agent",
+        "tool": "order_spare",
+        "args": {
+          "current_cycle": 186
+        }
+      },
+      "time": 1795513014.22657
+    },
+    {
+      "event": "tool_result",
+      "data": {
+        "node": "resource_agent",
+        "tool": "order_spare",
+        "result": {
+          "order_cycle": 186,
+          "lead_time": 8,
+          "expected_arrival_cycle": 194,
+          "status": "ORDER_PLACED"
+        },
+        "enforced_by": "graph"
+      },
+      "time": 1795513014.2265997
+    },
+    {
+      "event": "step_started",
+      "data": {
+        "node": "supervisor",
+        "timestamp": 1795513035.2663949
+      },
+      "time": 1795513035.2664285
+    },
+    {
+      "event": "step_started",
+      "data": {
+        "node": "report",
+        "timestamp": 1795513055.9077566
+      },
+      "time": 1795513055.907862
+    },
+    {
+      "event": "final",
+      "data": {
+        "recommendation": {
+          "engine_id": 24,
+          "current_cycle": 186,
+          "predicted_rul": 19.084449768066406,
+          "lower_bound": 13.209948539733887,
+          "upper_bound": 28.804168701171875,
+          "chosen_cycle": 286,
+          "chosen_offset": 100,
+          "prob_fail": null,
+          "cost_rate": null,
+          "escalated": true,
+          "fallback": false,
+          "fallback_reason": null,
+          "retries": 0,
+          "reason": "Engine 24 is currently at cycle 186 with a predicted remaining useful life of 19.1 cycles, and because no technician slots are available before that predicted RUL, we are escalating the maintenance to cycle 286, with a spare arriving at cycle 194.",
+          "rationale_source": "llm"
+        },
+        "rationale_source": "llm",
+        "enforced_by_per_step": {
+          "predict_rul": "agent",
+          "check_spare_status": "agent",
+          "list_technician_windows": "agent",
+          "reserve_window": "agent",
+          "order_spare": "graph"
+        },
+        "rule_based_comparison": {
+          "rule_based_chosen_cycle": 286,
+          "graph_chosen_cycle": 286,
+          "agreed": true,
+          "fallback_triggered": false
+        }
+      },
+      "time": 1795513055.9081879
+    }
+  ]
+}

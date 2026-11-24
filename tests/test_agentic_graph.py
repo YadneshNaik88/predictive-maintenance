@@ -460,3 +460,62 @@ def test_regression_contradictory_rationale_replaced_by_template():
     assert rec["rationale_source"] == "template"
     assert "Selected cycle 16 (offset +16 cycles)" in rec["reason"]
     assert "$18.38/cycle" in rec["reason"]
+
+
+def test_escalation_loop_reproduced_and_intercepted_by_guard():
+    """
+    Regression Test (e): When LLM or supervisor repeatedly attempts to re-enter
+    the escalation node (because feasible_windows == []), verify that:
+    1. The transition guard in conditional_router prevents re-entering escalation.
+    2. The supervisor routes to validator instead.
+    3. The escalation node runs exactly once.
+    4. The graph finishes deterministically and chooses earliest available window (cycle 286).
+    """
+    final_state = run_agentic_graph(
+        engine_id=24,
+        current_cycle=186,
+        age=186,
+        lead_time=8,
+        technician_cycles=[100],
+        llm_type="fake",
+        simulate_escalation_loop=True,
+    )
+    rec = final_state["final_recommendation"]
+    assert rec["chosen_cycle"] == 286
+    assert rec["escalated"] is True
+
+    # Count how many times the escalation node ran
+    escalation_runs = [t for t in final_state["trace"] if t.get("node") == "escalation"]
+    assert len(escalation_runs) == 1, f"Escalation node must execute exactly once, ran {len(escalation_runs)} times."
+
+    # Verify validator passed the proposal
+    validator_events = [t for t in final_state["trace"] if t.get("node") == "validator"]
+    assert any(v.get("validation") == "PASSED" and v.get("proposed_cycle") == 286 for v in validator_events)
+
+
+def test_e024_tech100_bounded_execution():
+    """
+    Assert that the e024_tech100 scenario (engine 24, cycle 186, technician_cycles=[100])
+    executes without infinite loops and finishes within a strictly bounded number of events.
+    Verifies:
+    - Total trace steps <= 15
+    - Recommends cycle 286 (earliest available window)
+    - Validated without fallback
+    """
+    final_state = run_agentic_graph(
+        engine_id=24,
+        current_cycle=186,
+        age=186,
+        lead_time=8,
+        technician_cycles=[100],
+        llm_type="fake",
+    )
+    rec = final_state["final_recommendation"]
+    assert rec["chosen_cycle"] == 286
+    assert rec["escalated"] is True
+    assert rec.get("fallback") is False or rec.get("fallback") is None
+
+    # Verify trace is bounded
+    trace = final_state["trace"]
+    assert len(trace) <= 15, f"Expected bounded trace steps <= 15, got {len(trace)} steps."
+

@@ -241,7 +241,7 @@ def invoke_llm_resilient(
     - 120s graph timeout cap
     - Returns (AIMessage, error_class_and_message_or_None)
     """
-    start_t = state.get("start_time", time.time()) if state is not None else time.time()
+    start_t = (state.get("start_time") or time.time()) if state is not None else time.time()
 
     is_fake = isinstance(llm, FakeChatModel) or getattr(llm, "_llm_type", "") == "fake-predictive-maintenance-chat"
     backoffs = [0.01, 0.02, 0.03] if is_fake else [2, 5, 10]
@@ -331,6 +331,7 @@ class FakeChatModel(BaseChatModel):
     _malformed_delivered: bool = False
     simulate_skip_tech_windows: bool = False
     simulate_contradictory_rationale: bool = False
+    simulate_escalation_loop: bool = False
 
     def bind_tools(self, tools: Sequence[Any], **kwargs: Any) -> "FakeChatModel":
         clone = FakeChatModel()
@@ -343,6 +344,7 @@ class FakeChatModel(BaseChatModel):
         clone._malformed_delivered = self._malformed_delivered
         clone.simulate_skip_tech_windows = self.simulate_skip_tech_windows
         clone.simulate_contradictory_rationale = self.simulate_contradictory_rationale
+        clone.simulate_escalation_loop = self.simulate_escalation_loop
         return clone
 
     @property
@@ -542,12 +544,21 @@ class FakeChatModel(BaseChatModel):
         # 4. Supervisor Routing or Report Node
         else:
             if "determine which specialized node runs next" in last_msg_text.lower():
+                if self.simulate_escalation_loop and ("feasible_windows=[]" in last_msg_text.lower() or "feasible_windows_count=0" in last_msg_text.lower()):
+                    return ChatResult(generations=[ChatGeneration(message=AIMessage(content="escalation"))])
                 if "prognosis_available=false" in last_msg_text.lower():
                     return ChatResult(generations=[ChatGeneration(message=AIMessage(content="prognostic_agent"))])
-                elif "feasible_windows_count=none" in last_msg_text.lower():
+                elif "feasible_windows=none" in last_msg_text.lower() or "feasible_windows_count=none" in last_msg_text.lower():
                     return ChatResult(generations=[ChatGeneration(message=AIMessage(content="resource_agent"))])
-                elif "feasible_windows_count=0" in last_msg_text.lower():
-                    return ChatResult(generations=[ChatGeneration(message=AIMessage(content="escalation"))])
+                elif "feasible_windows=[]" in last_msg_text.lower() or "feasible_windows_count=0" in last_msg_text.lower():
+                    if "escalated=false" in last_msg_text.lower():
+                        return ChatResult(generations=[ChatGeneration(message=AIMessage(content="escalation"))])
+                    elif "validated=false" in last_msg_text.lower():
+                        return ChatResult(generations=[ChatGeneration(message=AIMessage(content="validator"))])
+                    elif "reservations_done=false" in last_msg_text.lower():
+                        return ChatResult(generations=[ChatGeneration(message=AIMessage(content="resource_agent"))])
+                    else:
+                        return ChatResult(generations=[ChatGeneration(message=AIMessage(content="report"))])
                 elif "risk_profile_available=false" in last_msg_text.lower():
                     return ChatResult(generations=[ChatGeneration(message=AIMessage(content="prognostic_agent"))])
                 elif "cost_table_available=false" in last_msg_text.lower():
@@ -610,6 +621,7 @@ def build_predictive_maintenance_graph(
     simulate_malformed: bool = False,
     simulate_skip_tech_windows: bool = False,
     simulate_contradictory_rationale: bool = False,
+    simulate_escalation_loop: bool = False,
 ) -> StateGraph:
     """
     Construct and compile the LangGraph StateGraph with supervisor, specialized agent nodes,
@@ -628,6 +640,7 @@ def build_predictive_maintenance_graph(
         fake_model.simulate_malformed_tool_call = simulate_malformed
         fake_model.simulate_skip_tech_windows = simulate_skip_tech_windows
         fake_model.simulate_contradictory_rationale = simulate_contradictory_rationale
+        fake_model.simulate_escalation_loop = simulate_escalation_loop
         base_llm = fake_model
 
     # Bind tools to individual agent nodes
@@ -722,12 +735,28 @@ def build_predictive_maintenance_graph(
         Under --llm groq: invokes supervisor LLM to select the next node.
         Under --llm fake: delegates routing to deterministic route_supervisor.
         """
+        # Step budget cap check: max 25 supervisor transitions
+        supervisor_visits = sum(1 for t in state.get("trace", []) if t.get("node") == "supervisor")
+        if supervisor_visits >= 25:
+            trigger_coordinator_fallback(state, "StepBudgetExceeded: Graph exceeded maximum permitted transition budget (25 steps).")
+            return {
+                "fallback": True,
+                "fallback_reason": "StepBudgetExceeded: Graph exceeded maximum permitted transition budget (25 steps).",
+                "trace": state["trace"],
+            }
+
         # Timeout cap check
         if state.get("start_time") and (time.time() - state["start_time"] > 120.0):
             trigger_coordinator_fallback(state, "TimeoutError: Graph execution exceeded 120s limit")
+            return {
+                "fallback": True,
+                "fallback_reason": "TimeoutError: Graph execution exceeded 120s limit",
+                "trace": state["trace"],
+            }
 
         next_decision = None
-        if llm_type == "groq" and not state.get("fallback"):
+        invoke_supervisor = (llm_type == "groq") or getattr(base_llm, "simulate_escalation_loop", False)
+        if invoke_supervisor and not state.get("fallback"):
             eng_id = state["engine_id"]
             cur_c = state["current_cycle"]
             prompt = (
@@ -735,9 +764,9 @@ def build_predictive_maintenance_graph(
                 f"Determine which specialized node runs next based on strict dependencies:\n"
                 f"1. prognostic_agent (if prognosis is None)\n"
                 f"2. resource_agent (if feasible_windows is None)\n"
-                f"3. escalation (ONLY if feasible_windows is an empty list [])\n"
-                f"4. prognostic_agent (if risk_profile is None)\n"
-                f"5. cost_agent (if cost_table is None or validation_rejected is True)\n"
+                f"3. escalation (ONLY if feasible_windows is an empty list [] and escalated is False)\n"
+                f"4. prognostic_agent (if risk_profile is None and escalated is False)\n"
+                f"5. cost_agent (if cost_table is None and escalated is False, or validation_rejected is True)\n"
                 f"6. validator (if validated is False and proposed_cycle is set)\n"
                 f"7. resource_agent (if validated is True and reservations_done is False)\n"
                 f"8. report (if validated is True and reservations_done is True)\n\n"
@@ -1453,6 +1482,14 @@ def build_predictive_maintenance_graph(
         Escalation procedure matching CoordinatorAgent.plan_fleet when feasible_windows is empty.
         Secures earliest available technician cycle after spare arrival.
         """
+        if state.get("escalated") and state.get("proposed_cycle") is not None:
+            return {
+                "escalated": True,
+                "proposed_cycle": state["proposed_cycle"],
+                "validated": False,
+                "trace": state["trace"],
+            }
+
         cur_c = state["current_cycle"]
         inputs = state.get("inputs", {})
         lead_time = inputs.get("lead_time", session.spare_lead_time)
@@ -1704,7 +1741,13 @@ def build_predictive_maintenance_graph(
         choice = state.get("supervisor_next_node")
         if choice in ["prognostic_agent", "resource_agent", "cost_agent", "validator", "escalation", "report"]:
             # Guard against invalid transitions
-            if choice == "escalation" and (state.get("feasible_windows") is None or len(state.get("feasible_windows", [])) > 0):
+            if state.get("escalated") and choice in ["prognostic_agent", "cost_agent", "escalation"]:
+                return route_supervisor(state)
+            if choice == "escalation" and (
+                state.get("feasible_windows") is None
+                or len(state.get("feasible_windows", [])) > 0
+                or state.get("escalated")
+            ):
                 return route_supervisor(state)
             if choice == "report" and not (state.get("validated") and state.get("reservations_done")):
                 return route_supervisor(state)
@@ -1776,6 +1819,7 @@ def run_agentic_graph(
     simulate_malformed: bool = False,
     simulate_skip_tech_windows: bool = False,
     simulate_contradictory_rationale: bool = False,
+    simulate_escalation_loop: bool = False,
 ) -> Dict[str, Any]:
     """
     Execute the LangGraph multi-agent maintenance decision pipeline for a target engine.
@@ -1809,6 +1853,7 @@ def run_agentic_graph(
         simulate_malformed=simulate_malformed,
         simulate_skip_tech_windows=simulate_skip_tech_windows,
         simulate_contradictory_rationale=simulate_contradictory_rationale,
+        simulate_escalation_loop=simulate_escalation_loop,
     )
 
     initial_state: AgenticState = {

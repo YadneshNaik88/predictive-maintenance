@@ -1,0 +1,607 @@
+{
+  "model": "openai/gpt-oss-120b",
+  "timestamp": 1795512968.3813248,
+  "engine_id": 24,
+  "current_cycle": 186,
+  "inputs": {
+    "engine_id": 24,
+    "current_cycle": 186,
+    "lead_time": 8,
+    "technician_cycles": [
+      16,
+      22
+    ],
+    "c_pm": 2000.0,
+    "c_fail": 10000.0,
+    "c_down": 100.0,
+    "c_spare": 300.0,
+    "d_pm": 2,
+    "d_fail": 6,
+    "is_fixture": false
+  },
+  "hash": "d526ad2dfd8a",
+  "recommendation": {
+    "engine_id": 24,
+    "current_cycle": 186,
+    "predicted_rul": 19.084449768066406,
+    "lower_bound": 13.209948539733887,
+    "upper_bound": 28.804168701171875,
+    "chosen_cycle": 202,
+    "chosen_offset": 16,
+    "prob_fail": 0.186,
+    "cost_rate": 20.146014145043257,
+    "escalated": false,
+    "fallback": false,
+    "fallback_reason": null,
+    "retries": 0,
+    "reason": "Engine\u202f24, currently at cycle\u202f186 (age\u202f186), is scheduled for maintenance at cycle\u202f202\u201416 cycles later\u2014because its predicted remaining useful life of 19.1 cycles and an 18.6% failure probability make this the cost\u2011optimal feasible window at a cost rate of $20.15 per cycle.",
+    "rationale_source": "llm"
+  },
+  "events": [
+    {
+      "event": "step_started",
+      "data": {
+        "node": "supervisor",
+        "timestamp": 1795512939.2407727
+      },
+      "time": 1795512939.2408047
+    },
+    {
+      "event": "step_started",
+      "data": {
+        "node": "prognostic_agent",
+        "timestamp": 1795512941.3053038
+      },
+      "time": 1795512941.305358
+    },
+    {
+      "event": "tool_call",
+      "data": {
+        "node": "prognostic_agent",
+        "tool": "predict_rul",
+        "args": {
+          "current_cycle": 186,
+          "engine_id": 24
+        }
+      },
+      "time": 1795512941.305444
+    },
+    {
+      "event": "tool_result",
+      "data": {
+        "node": "prognostic_agent",
+        "tool": "predict_rul",
+        "result": {
+          "engine_id": 24,
+          "current_cycle": 186,
+          "predicted_rul": 19.084449768066406,
+          "lower_bound": 13.209948539733887,
+          "upper_bound": 28.804168701171875,
+          "uncertainty_width": 15.594220161437988
+        },
+        "enforced_by": "agent"
+      },
+      "time": 1795512941.305503
+    },
+    {
+      "event": "step_started",
+      "data": {
+        "node": "supervisor",
+        "timestamp": 1795512943.9526603
+      },
+      "time": 1795512943.9527373
+    },
+    {
+      "event": "step_started",
+      "data": {
+        "node": "resource_agent",
+        "timestamp": 1795512947.4270995
+      },
+      "time": 1795512947.4271429
+    },
+    {
+      "event": "tool_call",
+      "data": {
+        "node": "resource_agent",
+        "tool": "check_spare_status",
+        "args": {
+          "current_cycle": 186,
+          "lead_time": 8,
+          "order_placed": false
+        }
+      },
+      "time": 1795512947.4272256
+    },
+    {
+      "event": "tool_result",
+      "data": {
+        "node": "resource_agent",
+        "tool": "check_spare_status",
+        "result": {
+          "current_cycle": 186,
+          "lead_time": 8,
+          "order_placed": false,
+          "part_arrival_cycle": 194,
+          "is_available_now": false
+        },
+        "enforced_by": "agent"
+      },
+      "time": 1795512947.4272707
+    },
+    {
+      "event": "tool_call",
+      "data": {
+        "node": "resource_agent",
+        "tool": "list_technician_windows",
+        "args": {
+          "current_cycle": 186,
+          "pred_rul": 19.084449768066406,
+          "technician_cycles": [
+            16,
+            22
+          ]
+        }
+      },
+      "time": 1795512947.4273162
+    },
+    {
+      "event": "tool_result",
+      "data": {
+        "node": "resource_agent",
+        "tool": "list_technician_windows",
+        "result": {
+          "current_cycle": 186,
+          "predicted_rul": 19.084449768066406,
+          "max_offset": 19,
+          "part_arrival_cycle": 194,
+          "feasible_offsets": [
+            16
+          ],
+          "candidate_windows": [
+            {
+              "start_cycle": 186,
+              "offset_s": 0,
+              "feasible": false,
+              "part_ready": false,
+              "part_arrival": 194,
+              "tech_ready": false
+            },
+            {
+              "start_cycle": 187,
+              "offset_s": 1,
+              "feasible": false,
+              "part_ready": false,
+              "part_arrival": 194,
+              "tech_ready": false
+            },
+            {
+              "start_cycle": 188,
+              "offset_s": 2,
+              "feasible": false,
+              "part_ready": false,
+              "part_arrival": 194,
+              "tech_ready": false
+            },
+            {
+              "start_cycle": 189,
+              "offset_s": 3,
+              "feasible": false,
+              "part_ready": false,
+              "part_arrival": 194,
+              "tech_ready": false
+            },
+            {
+              "start_cycle": 190,
+              "offset_s": 4,
+              "feasible": false,
+              "part_ready": false,
+              "part_arrival": 194,
+              "tech_ready": false
+            },
+            {
+              "start_cycle": 191,
+              "offset_s": 5,
+              "feasible": false,
+              "part_ready": false,
+              "part_arrival": 194,
+              "tech_ready": false
+            },
+            {
+              "start_cycle": 192,
+              "offset_s": 6,
+              "feasible": false,
+              "part_ready": false,
+              "part_arrival": 194,
+              "tech_ready": false
+            },
+            {
+              "start_cycle": 193,
+              "offset_s": 7,
+              "feasible": false,
+              "part_ready": false,
+              "part_arrival": 194,
+              "tech_ready": false
+            },
+            {
+              "start_cycle": 194,
+              "offset_s": 8,
+              "feasible": false,
+              "part_ready": true,
+              "part_arrival": 194,
+              "tech_ready": false
+            },
+            {
+              "start_cycle": 195,
+              "offset_s": 9,
+              "feasible": false,
+              "part_ready": true,
+              "part_arrival": 194,
+              "tech_ready": false
+            },
+            {
+              "start_cycle": 196,
+              "offset_s": 10,
+              "feasible": false,
+              "part_ready": true,
+              "part_arrival": 194,
+              "tech_ready": false
+            },
+            {
+              "start_cycle": 197,
+              "offset_s": 11,
+              "feasible": false,
+              "part_ready": true,
+              "part_arrival": 194,
+              "tech_ready": false
+            },
+            {
+              "start_cycle": 198,
+              "offset_s": 12,
+              "feasible": false,
+              "part_ready": true,
+              "part_arrival": 194,
+              "tech_ready": false
+            },
+            {
+              "start_cycle": 199,
+              "offset_s": 13,
+              "feasible": false,
+              "part_ready": true,
+              "part_arrival": 194,
+              "tech_ready": false
+            },
+            {
+              "start_cycle": 200,
+              "offset_s": 14,
+              "feasible": false,
+              "part_ready": true,
+              "part_arrival": 194,
+              "tech_ready": false
+            },
+            {
+              "start_cycle": 201,
+              "offset_s": 15,
+              "feasible": false,
+              "part_ready": true,
+              "part_arrival": 194,
+              "tech_ready": false
+            },
+            {
+              "start_cycle": 202,
+              "offset_s": 16,
+              "feasible": true,
+              "part_ready": true,
+              "part_arrival": 194,
+              "tech_ready": true
+            },
+            {
+              "start_cycle": 203,
+              "offset_s": 17,
+              "feasible": false,
+              "part_ready": true,
+              "part_arrival": 194,
+              "tech_ready": false
+            },
+            {
+              "start_cycle": 204,
+              "offset_s": 18,
+              "feasible": false,
+              "part_ready": true,
+              "part_arrival": 194,
+              "tech_ready": false
+            },
+            {
+              "start_cycle": 205,
+              "offset_s": 19,
+              "feasible": false,
+              "part_ready": true,
+              "part_arrival": 194,
+              "tech_ready": false
+            }
+          ]
+        },
+        "enforced_by": "agent"
+      },
+      "time": 1795512947.427431
+    },
+    {
+      "event": "step_started",
+      "data": {
+        "node": "supervisor",
+        "timestamp": 1795512949.8063552
+      },
+      "time": 1795512949.8064399
+    },
+    {
+      "event": "step_started",
+      "data": {
+        "node": "prognostic_agent",
+        "timestamp": 1795512951.4411294
+      },
+      "time": 1795512951.4411697
+    },
+    {
+      "event": "tool_call",
+      "data": {
+        "node": "prognostic_agent",
+        "tool": "get_risk_profile",
+        "args": {
+          "candidate_offsets": [
+            16
+          ],
+          "pred_rul": 19.0844
+        }
+      },
+      "time": 1795512951.4412584
+    },
+    {
+      "event": "tool_result",
+      "data": {
+        "node": "prognostic_agent",
+        "tool": "get_risk_profile",
+        "result": {
+          "predicted_rul": 19.0844,
+          "candidate_offsets": [
+            16
+          ],
+          "prob_fail": [
+            0.186
+          ],
+          "exp_min_r": [
+            15.647828238
+          ],
+          "risk_profile": [
+            {
+              "offset_s": 16,
+              "prob_fail": 0.186,
+              "exp_min_r": 15.647828238
+            }
+          ]
+        },
+        "enforced_by": "agent"
+      },
+      "time": 1795512951.4413
+    },
+    {
+      "event": "step_started",
+      "data": {
+        "node": "supervisor",
+        "timestamp": 1795512953.9280088
+      },
+      "time": 1795512953.9280732
+    },
+    {
+      "event": "step_started",
+      "data": {
+        "node": "cost_agent",
+        "timestamp": 1795512955.6844647
+      },
+      "time": 1795512955.6845
+    },
+    {
+      "event": "tool_call",
+      "data": {
+        "node": "cost_agent",
+        "tool": "evaluate_candidate_costs",
+        "args": {
+          "age": 186,
+          "exp_min_r": [
+            15.647828238
+          ],
+          "feasible_offsets": [
+            16
+          ],
+          "prob_fail": [
+            0.186
+          ]
+        }
+      },
+      "time": 1795512955.684569
+    },
+    {
+      "event": "tool_result",
+      "data": {
+        "node": "cost_agent",
+        "tool": "evaluate_candidate_costs",
+        "result": {
+          "age": 186,
+          "feasible_offsets": [
+            16
+          ],
+          "c_s": [
+            4062.4000000000005
+          ],
+          "e_s": [
+            201.647828238
+          ],
+          "cost_rates": [
+            20.146014145043257
+          ],
+          "best_offset": 16,
+          "best_cost_rate": 20.146014145043257,
+          "candidate_costs": [
+            {
+              "offset_s": 16,
+              "prob_fail": 0.186,
+              "exp_min_r": 15.647828238,
+              "c_s": 4062.4000000000005,
+              "e_s": 201.647828238,
+              "cost_rate": 20.146014145043257
+            }
+          ]
+        },
+        "enforced_by": "agent"
+      },
+      "time": 1795512955.6846328
+    },
+    {
+      "event": "step_started",
+      "data": {
+        "node": "supervisor",
+        "timestamp": 1795512959.6366196
+      },
+      "time": 1795512959.636672
+    },
+    {
+      "event": "step_started",
+      "data": {
+        "node": "validator",
+        "timestamp": 1795512959.6379745
+      },
+      "time": 1795512959.6380477
+    },
+    {
+      "event": "validator",
+      "data": {
+        "status": "PASSED",
+        "proposed_cycle": 202,
+        "reason": null,
+        "fallback": false
+      },
+      "time": 1795512959.6381743
+    },
+    {
+      "event": "step_started",
+      "data": {
+        "node": "supervisor",
+        "timestamp": 1795512961.9952412
+      },
+      "time": 1795512961.995282
+    },
+    {
+      "event": "step_started",
+      "data": {
+        "node": "resource_agent",
+        "timestamp": 1795512963.9425182
+      },
+      "time": 1795512963.942552
+    },
+    {
+      "event": "tool_call",
+      "data": {
+        "node": "resource_agent",
+        "tool": "reserve_window",
+        "args": {
+          "start_cycle": 202
+        }
+      },
+      "time": 1795512963.9426072
+    },
+    {
+      "event": "tool_result",
+      "data": {
+        "node": "resource_agent",
+        "tool": "reserve_window",
+        "result": {
+          "start_cycle": 202,
+          "duration": 2,
+          "reserved": true,
+          "status": "RESERVED"
+        },
+        "enforced_by": "agent"
+      },
+      "time": 1795512963.9426367
+    },
+    {
+      "event": "tool_call",
+      "data": {
+        "node": "resource_agent",
+        "tool": "order_spare",
+        "args": {
+          "current_cycle": 186
+        }
+      },
+      "time": 1795512963.9426634
+    },
+    {
+      "event": "tool_result",
+      "data": {
+        "node": "resource_agent",
+        "tool": "order_spare",
+        "result": {
+          "order_cycle": 186,
+          "lead_time": 8,
+          "expected_arrival_cycle": 194,
+          "status": "ORDER_PLACED"
+        },
+        "enforced_by": "graph"
+      },
+      "time": 1795512963.9426882
+    },
+    {
+      "event": "step_started",
+      "data": {
+        "node": "supervisor",
+        "timestamp": 1795512966.520374
+      },
+      "time": 1795512966.5204036
+    },
+    {
+      "event": "step_started",
+      "data": {
+        "node": "report",
+        "timestamp": 1795512968.3807576
+      },
+      "time": 1795512968.3808167
+    },
+    {
+      "event": "final",
+      "data": {
+        "recommendation": {
+          "engine_id": 24,
+          "current_cycle": 186,
+          "predicted_rul": 19.084449768066406,
+          "lower_bound": 13.209948539733887,
+          "upper_bound": 28.804168701171875,
+          "chosen_cycle": 202,
+          "chosen_offset": 16,
+          "prob_fail": 0.186,
+          "cost_rate": 20.146014145043257,
+          "escalated": false,
+          "fallback": false,
+          "fallback_reason": null,
+          "retries": 0,
+          "reason": "Engine\u202f24, currently at cycle\u202f186 (age\u202f186), is scheduled for maintenance at cycle\u202f202\u201416 cycles later\u2014because its predicted remaining useful life of 19.1 cycles and an 18.6% failure probability make this the cost\u2011optimal feasible window at a cost rate of $20.15 per cycle.",
+          "rationale_source": "llm"
+        },
+        "rationale_source": "llm",
+        "enforced_by_per_step": {
+          "predict_rul": "agent",
+          "check_spare_status": "agent",
+          "list_technician_windows": "agent",
+          "get_risk_profile": "agent",
+          "evaluate_candidate_costs": "agent",
+          "reserve_window": "agent",
+          "order_spare": "graph"
+        },
+        "rule_based_comparison": {
+          "rule_based_chosen_cycle": 202,
+          "graph_chosen_cycle": 202,
+          "agreed": true,
+          "fallback_triggered": false
+        }
+      },
+      "time": 1795512968.3811457
+    }
+  ]
+}

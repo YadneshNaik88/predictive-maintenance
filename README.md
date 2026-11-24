@@ -53,6 +53,9 @@ predictive_maintenance/
 │   ├── test_dashboard.py           <- Pytest suite verifying dashboard data schemas, live demo & AppTest
 │   ├── test_agent_tools.py         <- Pytest suite verifying 5 LangChain tool wrapper invariants
 │   └── test_agentic_graph.py       <- Pytest suite verifying 6 LangGraph agentic orchestration tests
+├── web/
+│   ├── api.py                      <- FastAPI high-performance multi-agent backend & SSE streaming
+│   └── static/                     <- Operations Control Room frontend (HTML, CSS, JS, Chart.js)
 ├── outputs/
 │   ├── best_lstm_model.pt          <- Trained PyTorch LSTM champion checkpoint
 │   ├── tuning_results.csv          <- Hyperparameter sweep logs (8 configurations)
@@ -66,11 +69,15 @@ predictive_maintenance/
 │   ├── decision_log.jsonl          <- Transparent agent scheduling audit trail
 │   ├── agent_graph.md              <- Mermaid graph architecture specification
 │   ├── agentic_eval.json           <- 31-engine comparative evaluation benchmark
+│   ├── demo_replays/               <- Pre-recorded real-LLM multi-agent runs (offline replay)
 │   ├── eda_plots/                  <- High-resolution (300 DPI) visualizations (01..24)
 │   └── dashboard_screenshots/      <- High-resolution screenshots of the 8 app pages
 ├── demo.py                         <- Live CLI demonstration script (rule-based & LangGraph agentic)
+├── run_webapp.bat                  <- Windows one-click web application launcher
+├── run_webapp.sh                   <- Linux/macOS one-click web application launcher
 ├── scratch/
 │   ├── eval_agentic.py             <- 31-engine evaluation script (E-017 + Units 1..30)
+│   ├── record_demos.py             <- Pre-recording script for the 4 canonical demo scenarios
 │   └── capture_screenshots.py      <- Headless Chrome CDP screenshot capture utility
 ├── requirements.txt                <- Project dependencies (pinned)
 ├── PROJECT_STATUS.md               <- Project audit and status report
@@ -1225,7 +1232,89 @@ When creating project zip archives or submission bundles:
   zip -r predictive_maintenance_submission.zip . -x ".env" "outputs/decision_log_full.jsonl" "*__pycache__*" "*.pytest_cache*"
   ```
 
+---
 
+## 11. Run the Web Application
 
+The interactive **Operations Control Room** web application provides an intuitive single-pane cockpit for fleet engineers and maintenance coordinators, integrating live sensor telemetry, empirical uncertainty intervals, discrete-event simulation economics, and real-time LangGraph multi-agent scheduling.
 
+### 11.1 Prerequisites & Setup
+
+1. **Install Dependencies:**
+   Ensure all dependencies are installed in your virtual environment:
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+2. **Environment Configuration (`.env`):**
+   Copy `.env.example` to `.env` and configure your Groq API credentials:
+   ```bash
+   cp .env.example .env
+   ```
+   Add your credentials in `.env`:
+   ```env
+   GROQ_API_KEY=your_actual_api_key_here
+   GROQ_MODEL=openai/gpt-oss-120b
+   GROQ_FALLBACK_MODEL=llama-3.1-8b-instant
+   ```
+   > [!IMPORTANT]
+   > The `.env` file is excluded from version control via `.gitignore` and must never be committed. If `GROQ_API_KEY` is omitted, the web application runs in offline fallback mode using either pre-recorded runs or the deterministic `FakeChatModel`.
+
+### 11.2 Launch Command
+
+Launch the web app using the one-click platform scripts:
+
+- **Windows:**
+  ```cmd
+  run_webapp.bat
+  ```
+  *(Activates `.venv` or `venv` if present, opens `http://localhost:8000` in your default browser, and launches `uvicorn web.api:app --port 8000`)*
+
+- **Mac / Linux:**
+  ```bash
+  chmod +x run_webapp.sh
+  ./run_webapp.sh
+  ```
+
+- **Manual CLI:**
+  ```bash
+  uvicorn web.api:app --port 8000
+  ```
+
+Once started, open [http://localhost:8000](http://localhost:8000) in your browser. API documentation is accessible at [http://localhost:8000/docs](http://localhost:8000/docs).
+
+### 11.3 The Four Canonical Demo Scenarios
+
+In the **Decision Console** (or via the Quick Walkthrough buttons on the Start Here page), select from four pre-configured operational scenarios:
+
+1. **⚡ Scenario 1: Engine #24 at Cycle 186 (Normal Urgency / Critical Degradation)**
+   - **Configuration:** Unit 24, Flight Cycle 186, Spare Lead Time $L=8$, Technician Slots $[16, 22]$.
+   - **Operational Context:** The engine is nearing end-of-life ($RUL \approx 19.1$ cycles). The multi-agent graph coordinates prognostic risk assessment, spare parts logistics, and maintenance crew availability to recommend an overhaul at cycle 202 (+16 offset), minimizing the long-run renewal cost rate ($C(s)/E(s)$).
+
+2. **🛫 Scenario 2: Engine #24 at Cycle 60 (Outside Planning Horizon)**
+   - **Configuration:** Unit 24, Flight Cycle 60, Spare Lead Time $L=8$, Technician Slots $[16, 22]$.
+   - **Operational Context:** Healthy early-life engine ($RUL \approx 123.4$ cycles). Because the predicted RUL exceeds the operational planning horizon ($W + L = 60 + 8 = 68$ cycles), no maintenance planning is required. The UI cleanly presents an informative banner: *"No maintenance needed yet. Predicted RUL (123.4 cycles) is above the planning horizon (68 cycles). The agents start planning when it drops below this."* Agents remain safely idle without errors.
+
+3. **🚫 Scenario 3: Engine #24 with Technicians=[100] (Severe Crew Bottleneck / Escalation)**
+   - **Configuration:** Unit 24, Flight Cycle 186, Spare Lead Time $L=8$, Technician Slots $[100]$.
+   - **Operational Context:** All immediate maintenance crew slots are booked. The Resource Agent detects that no feasible window exists before predicted failure ($186 + 19.1 = 205.1$), escalating the requirement to emergency shop recovery.
+
+4. **🎯 Scenario 4: Section 14 E-017 Benchmark Fixture**
+   - **Configuration:** Unit 17 Fixture ($RUL = 28.0$, empirical interval $[21, 35]$, Lead Time $L=8$, Technician Slots $[16, 22]$).
+   - **Operational Context:** Canonical test fixture from Section 14. The agent team validates that cycle 16 is feasible, risk-free ($P(\text{failure}) = 0.0\%$), and achieves the minimum cost rate ($C(s)/E(s) = \$18.38/\text{cycle}$).
+
+### 11.4 Offline Resilience: What to Do if Internet or Groq is Down
+
+If external network connectivity is unavailable, API rate limits are encountered, or Groq is offline:
+
+1. **Replay Recorded Runs (Recommended for Presentations):**
+   - Click the **"📼 Replay of a recorded run"** button in the Decision Console.
+   - The server streams pre-recorded full-trace executions from `outputs/demo_replays/` via `/api/agentic/replay` with realistic pacing (~1s delay per step).
+   - Pre-record demo scenarios at any time prior to an offline presentation by running:
+     ```bash
+     py scratch/record_demos.py
+     ```
+2. **Deterministic Fake Model:**
+   - In the Decision Console under LLM Backend, select **"Fake (Offline Scripted)"**.
+   - The complete LangGraph multi-agent loop executes deterministically offline without API keys or internet access.
 

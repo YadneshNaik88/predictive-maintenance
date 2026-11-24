@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fleet AI Operations Control Room - Predictive Maintenance</title>
+  <link rel="icon" href="https://img.icons8.com/fluency/96/airplane-take-off.png" type="image/png">
+  <link rel="stylesheet" href="/static/styles.css">
+  <!-- Pinned Chart.js from CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+  <!-- Permanent Simulation Demo Banner -->
+  <div class="demo-banner" role="banner">
+    <span class="badge-warning">SIMULATION ENVIRONMENT</span>
+    <span>Demo data: NASA C-MAPSS test engines replayed in a simulator; costs are simulation parameters, not real airline costs.</span>
+  </div>
+
+  <!-- Operations Header -->
+  <header class="control-header" role="banner">
+    <div class="header-top">
+      <div class="brand-group">
+        <span class="brand-icon">✈️</span>
+        <div>
+          <div class="brand-title">
+            FLEET AI OPERATIONS CONTROL ROOM
+            <span class="brand-tag">C-MAPSS FD001</span>
+          </div>
+          <div style="font-size: 0.72rem; color: var(--text-dim);">
+            Fleet AI Operations Backend &bull; <a href="/docs" style="color: #94a3b8; text-decoration: underline;">Interactive API Docs (/docs)</a>
+          </div>
+        </div>
+      </div>
+      <div class="system-status">
+        <div class="status-pill" id="health-pill">
+          <div class="pulse-dot" id="health-dot"></div>
+          <span id="health-label">System Active</span>
+        </div>
+        <div class="status-pill">
+          <span style="color: var(--text-muted);">LLM Backend:</span>
+          <strong id="llm-backend-label" style="color: #38bdf8;">Groq / LangGraph</strong>
+        </div>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <nav class="nav-tabs" role="tablist" aria-label="Operations Navigation">
+      <button class="nav-btn active" role="tab" aria-selected="true" data-tab="tab-start" id="tab-btn-start">📖 1. Start Here</button>
+      <button class="nav-btn" role="tab" aria-selected="false" data-tab="tab-fleet" id="tab-btn-fleet">🌐 2. Fleet Console</button>
+      <button class="nav-btn" role="tab" aria-selected="false" data-tab="tab-decision" id="tab-btn-decision">⚡ 3. Decision Console</button>
+      <button class="nav-btn" role="tab" aria-selected="false" data-tab="tab-policy" id="tab-btn-policy">📊 4. Policy Comparison</button>
+      <button class="nav-btn" role="tab" aria-selected="false" data-tab="tab-sensitivity" id="tab-btn-sensitivity">📈 5. Sensitivity</button>
+      <button class="nav-btn" role="tab" aria-selected="false" data-tab="tab-howitworks" id="tab-btn-howitworks">⚙️ 6. How It Works</button>
+    </nav>
+  </header>
+
+  <!-- Main View Container -->
+  <main class="main-container" role="main">
+
+    <!-- =======================================================================
+         1. START HERE
+         ======================================================================= -->
+    <section id="tab-start" class="tab-pane active" role="tabpanel" aria-labelledby="tab-btn-start">
+      <div class="section-header">
+        <h1 class="section-title">📖 Mission Overview & Getting Started</h1>
+        <div class="section-explainer-grid">
+          <div class="explainer-box">
+            <div class="explainer-label">What am I looking at?</div>
+            <p>An autonomous operations-control center managing 100 commercial turbofan engines (NASA C-MAPSS FD001). It shifts aviation maintenance from reactive emergency repairs to predictive, constraint-aware scheduling using collaborative multi-agent AI and LangGraph orchestration.</p>
+          </div>
+          <div class="explainer-box how-to-read">
+            <div class="explainer-label">How to read it</div>
+            <p>Review the primer below to grasp the logistics bottleneck (lead times and technician availability). Hover over any underlined domain term for its strict operational definition. Then use the quick walkthrough cards to jump straight into live decision scenarios.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">Aviation Predictive Maintenance Primer</h2>
+        <p style="color: var(--text-muted); margin-bottom: 1rem;">
+          In commercial fleet aviation, replacing an engine too early wastes thousands of flight cycles of remaining useful life.
+          Conversely, running until in-flight failure triggers astronomical unscheduled downtime, passenger stranding, and FAA emergency inspections (<span class="term-tooltip" data-tooltip="Unscheduled in-flight failure penalty: $20,000 baseline in our simulation, 10x more costly than planned maintenance.">C_fail = $20,000</span> vs <span class="term-tooltip" data-tooltip="Scheduled maintenance cost: $2,000 baseline when planned with parts and hangar crew ready.">C_plan = $2,000</span>).
+        </p>
+        <p style="color: var(--text-muted); margin-bottom: 1rem;">
+          Crucially, maintenance cannot happen at will: replacement parts require a <span class="term-tooltip" data-tooltip="Time in flight cycles required from ordering a spare part until it is physically delivered to the hangar (default L = 8 cycles).">lead time</span> to deliver, and certified hangar technicians are constrained to specific maintenance windows (<span class="term-tooltip" data-tooltip="Number of certified maintenance technician slots available at a given cycle. If fully booked, maintenance must be queued or escalated.">technician capacity</span>).
+          Our collaborative agents solve this multi-objective dilemma dynamically under uncertainty.
+        </p>
+      </div>
+
+      <!-- Interactive Glossary -->
+      <div class="card">
+        <h2 class="card-title">Operational Glossary (Hover to Inspect)</h2>
+        <div style="display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.5rem;">
+          <span class="chip term-tooltip" data-tooltip="Remaining Useful Life: Number of flight cycles an engine can safely operate before functional failure.">RUL (Remaining Useful Life)</span>
+          <span class="chip term-tooltip" data-tooltip="Calibrated non-parametric interval [lower, upper] guaranteeing 90% empirical coverage without assuming Gaussian errors.">90% Prediction Interval</span>
+          <span class="chip term-tooltip" data-tooltip="Number of cycles needed for supply chain logistics to deliver a spare turbofan module (default 8 cycles).">Lead Time (L)</span>
+          <span class="chip term-tooltip" data-tooltip="Number of certified technician work slots available at a given cycle to perform engine maintenance.">Technician Capacity</span>
+          <span class="chip term-tooltip" data-tooltip="Expected economic cost per cycle C(s)/E(s) calculated via Renewal Reward Theory, balancing failure risk against life waste.">Cost Rate C(s)/E(s)</span>
+          <span class="chip term-tooltip" data-tooltip="Special immediate grounding when no standard technician slot is available before engine failure, incurring overtime costs.">Escalation Deferral</span>
+          <span class="chip term-tooltip" data-tooltip="Theoretical upper bound policy with perfect hindsight access to true failure cycles; impossible in real life.">Oracle Policy</span>
+          <span class="chip term-tooltip" data-tooltip="Empirical binned-residual interval (from out-of-fold errors) using historical out-of-fold LSTM residuals binned by predicted RUL.">Binned Residuals</span>
+          <span class="chip term-tooltip" data-tooltip="Mathematical framework for infinite-horizon replacement: optimal replacement minimizes expected cost per unit operating time.">Renewal Reward Theorem</span>
+        </div>
+      </div>
+
+      <!-- Agent Flowchart -->
+      <div class="card">
+        <h2 class="card-title">Multi-Agent Collaborative Flow</h2>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-top: 1rem;">
+          <div class="explainer-box" style="border-left-color: #38bdf8;">
+            <strong style="color: #38bdf8;">1. Prognostic Agent</strong>
+            <p style="font-size: 0.8rem; margin-top: 0.25rem;">Runs 2-layer LSTM on telemetry history; applies empirical binned-residual interval (from out-of-fold errors) to produce calibrated [L, U] bounds and failure CDF.</p>
+          </div>
+          <div class="explainer-box" style="border-left-color: #f59e0b;">
+            <strong style="color: #f59e0b;">2. Resource Agent</strong>
+            <p style="font-size: 0.8rem; margin-top: 0.25rem;">Checks spare inventory arrival (cycle + lead time) and hangar technician calendar; filters candidates to mutually feasible windows.</p>
+          </div>
+          <div class="explainer-box" style="border-left-color: #10b981;">
+            <strong style="color: #10b981;">3. Cost Agent</strong>
+            <p style="font-size: 0.8rem; margin-top: 0.25rem;">Evaluates renewal reward cost rate C(s)/E(s) across feasible cycles, accounting for failure risk P(Fail), parts, and holding costs.</p>
+          </div>
+          <div class="explainer-box" style="border-left-color: #a855f7;">
+            <strong style="color: #a855f7;">4. Coordinator / Validator</strong>
+            <p style="font-size: 0.8rem; margin-top: 0.25rem;">Selects cost-optimal cycle; LangGraph validator checks feasibility and constraints; falls back safely to deterministic rules if needed.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Walkthrough Presets -->
+      <div class="card">
+        <h2 class="card-title">Quick Walkthroughs (Click to Launch in Decision Console)</h2>
+        <div class="preset-grid">
+          <button class="btn-preset" onclick="window.app.loadScenarioPreset('normal')">
+            <div style="color: #38bdf8; font-weight: 700; margin-bottom: 0.25rem;">1. Normal Case</div>
+            <div style="font-size: 0.75rem; color: var(--text-muted);">E-024 @ cycle 186, lead 8, slots available. Balanced cost optimization.</div>
+          </button>
+          <button class="btn-preset" onclick="window.app.loadScenarioPreset('no_tech')">
+            <div style="color: #a855f7; font-weight: 700; margin-bottom: 0.25rem;">2. No Technician Available</div>
+            <div style="font-size: 0.75rem; color: var(--text-muted);">E-024 @ cycle 186, all crew booked. Triggers emergency escalation.</div>
+          </button>
+          <button class="btn-preset" onclick="window.app.loadScenarioPreset('slow_part')">
+            <div style="color: #f59e0b; font-weight: 700; margin-bottom: 0.25rem;">3. Spare Part Too Slow</div>
+            <div style="font-size: 0.75rem; color: var(--text-muted);">Lead time L=20 delays feasibility; balances risk under supply constraint.</div>
+          </button>
+          <button class="btn-preset" onclick="window.app.loadScenarioPreset('early')">
+            <div style="color: #10b981; font-weight: 700; margin-bottom: 0.25rem;">4. Too Early to Plan</div>
+            <div style="font-size: 0.75rem; color: var(--text-muted);">E-024 @ cycle 60. RUL > planning horizon (68 cycles), safely idle.</div>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         2. FLEET CONSOLE
+         ======================================================================= -->
+    <section id="tab-fleet" class="tab-pane" role="tabpanel" aria-labelledby="tab-btn-fleet">
+      <div class="section-header">
+        <h1 class="section-title">🌐 Fleet Health Console (100 Engines)</h1>
+        <div class="section-explainer-grid">
+          <div class="explainer-box">
+            <div class="explainer-label">What am I looking at?</div>
+            <p>Real-time health status of all 100 commercial turbofan engines in the NASA C-MAPSS FD001 test fleet at a specific operational replay snapshot. Each engine's Remaining Useful Life is estimated live via the calibrated LSTM model.</p>
+          </div>
+          <div class="explainer-box how-to-read">
+            <div class="explainer-label">How to read it</div>
+            <p>Use the snapshot slider (10% to 100%) to observe fleet degradation over time. The 4 urgent status cards strictly sum to 100 engines. Click any row in the table to immediately preselect and inspect that engine in the Decision Console.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Controls & KPI Row -->
+      <div class="card">
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1.25rem;">
+          <div style="flex: 1; min-width: 280px;">
+            <div class="form-label">
+              <span>Operational Fleet Snapshot</span>
+              <span id="snapshot-pct-display" class="slider-val">80%</span>
+            </div>
+            <div class="slider-container">
+              <input type="range" id="fleet-snapshot-slider" min="10" max="100" step="5" value="80">
+            </div>
+          </div>
+          <div style="display: flex; align-items: center; gap: 0.5rem;">
+            <input type="checkbox" id="fleet-stagger-check" checked style="accent-color: var(--color-blue); width: 16px; height: 16px;">
+            <label for="fleet-stagger-check" class="term-tooltip" data-tooltip="In realistic commercial fleets, engines enter service asynchronously rather than all starting at cycle 0. When enabled, each engine's snapshot cycle is staggered based on historical introduction offsets to model heterogeneous fleet operational ages." style="font-size: 0.85rem; color: var(--text-main); cursor: pointer;">Stagger engine initial ages</label>
+          </div>
+        </div>
+
+        <!-- Summary Banner -->
+        <div class="summary-banner" id="fleet-summary-line">
+          <span>Loading fleet status summary...</span>
+          <span style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-dim);">100 Engines Monitored</span>
+        </div>
+
+        <!-- 3 KPI Cards summing to 100 -->
+        <div class="grid-kpis" style="grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); margin-bottom: 0.75rem;">
+          <div class="kpi-card critical">
+            <div class="kpi-title">Critical Service (&le; 20 cyc)</div>
+            <div class="kpi-value" id="kpi-count-critical" style="color: var(--status-critical);">--</div>
+            <div class="kpi-subtitle">Immediate maintenance priority</div>
+          </div>
+          <div class="kpi-card planned">
+            <div class="kpi-title">Planned Service (21 - 45 cyc)</div>
+            <div class="kpi-value" id="kpi-count-planned" style="color: var(--status-planned);">--</div>
+            <div class="kpi-subtitle">Inside planning horizon</div>
+          </div>
+          <div class="kpi-card ok">
+            <div class="kpi-title">Healthy Flight (&gt; 45 cyc)</div>
+            <div class="kpi-value" id="kpi-count-ok" style="color: var(--status-ok);">--</div>
+            <div class="kpi-subtitle">No maintenance required</div>
+          </div>
+        </div>
+
+        <!-- Separate Escalated Count (Not a summing card) -->
+        <div style="display: flex; justify-content: space-between; align-items: center; background: var(--bg-card-alt); border: 1px solid var(--border); border-left: 3px solid var(--status-escalated); border-radius: var(--radius-sm); padding: 0.6rem 1rem; margin-bottom: 1.25rem;">
+          <div style="display: flex; align-items: center; gap: 0.6rem; font-size: 0.85rem; color: #e2e8f0;">
+            <span class="badge badge-escalated">Bottlenecks</span>
+            <span style="color: var(--text-muted);">Unscheduled technician/part shortages:</span>
+            <strong style="color: var(--status-escalated); font-size: 1.15rem; font-family: var(--font-mono);" id="kpi-count-escalated">0</strong>
+            <span style="color: #c084fc; font-weight: 600;">of which escalated</span>
+          </div>
+          <span style="font-size: 0.78rem; color: var(--text-dim); font-family: var(--font-mono);">Critical + Planned + OK sum to 100 engines</span>
+        </div>
+      </div>
+
+      <!-- Fleet Table with Filters -->
+      <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.75rem;">
+          <h2 class="card-title" style="margin-bottom: 0;">Fleet Unit Registry (Click Row to Inspect)</h2>
+          <div style="display: flex; gap: 0.5rem; align-items: center;">
+            <input type="text" id="fleet-search-input" placeholder="Search Unit (e.g. 24)..." class="form-input" style="width: 180px; padding: 0.35rem 0.6rem; font-size: 0.8rem;">
+            <select id="fleet-status-filter" class="form-select" style="width: 140px; padding: 0.35rem 0.6rem; font-size: 0.8rem;">
+              <option value="ALL">All Statuses</option>
+              <option value="CRITICAL">Critical</option>
+              <option value="PLANNED">Planned</option>
+              <option value="OK">OK</option>
+              <option value="ESCALATED">Escalated</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="table-responsive" style="max-height: 480px;">
+          <table id="fleet-table">
+            <thead>
+              <tr>
+                <th>Unit #</th>
+                <th>Observed Cycles</th>
+                <th>Pred RUL</th>
+                <th>90% Prediction Interval</th>
+                <th>Status</th>
+                <th>Cost Rate</th>
+                <th>Recommended</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="fleet-table-body">
+              <tr>
+                <td colspan="8" style="text-align: center; color: var(--text-dim); padding: 2rem;">Loading fleet telemetry data...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         3. DECISION CONSOLE
+         ======================================================================= -->
+    <section id="tab-decision" class="tab-pane" role="tabpanel" aria-labelledby="tab-btn-decision">
+      <div class="section-header">
+        <h1 class="section-title">⚡ Live Multi-Agent Decision Console</h1>
+        <div class="section-explainer-grid">
+          <div class="explainer-box">
+            <div class="explainer-label">What am I looking at?</div>
+            <p>The interactive cockpit where the multi-agent system evaluates a single engine. It integrates sensor degradation curves, supply chain lead times, and technician hangar availability to compute the optimal renewal-reward replacement cycle.</p>
+          </div>
+          <div class="explainer-box how-to-read">
+            <div class="explainer-label">How to read it</div>
+            <p>Select an engine and adjust flight cycle or constraints. If cycle is early (&gt;68 RUL), a safe idle message appears. Inside horizon, inspect the cost-optimal cycle in the candidate table, view sensor degradation curves, and click "Run AI Agents" to stream live LangGraph execution.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Main Decision Layout: 2 Columns -->
+      <div style="display: grid; grid-template-columns: 360px 1fr; gap: 1.25rem;">
+
+        <!-- Left Controls Column -->
+        <div>
+          <!-- One-Click Scenario Presets -->
+          <div class="card">
+            <h3 class="card-title">Scenario Presets</h3>
+            <div class="preset-grid" style="grid-template-columns: 1fr;">
+              <button class="btn-preset" onclick="window.app.loadScenarioPreset('normal')">
+                <span style="color: #38bdf8;">⚡ Normal Case</span> (Unit 24, c186, L=8)
+              </button>
+              <button class="btn-preset" onclick="window.app.loadScenarioPreset('no_tech')">
+                <span style="color: #a855f7;">🚫 No Technician Available</span> (Escalates)
+              </button>
+              <button class="btn-preset" onclick="window.app.loadScenarioPreset('slow_part')">
+                <span style="color: #f59e0b;">⏳ Spare Part Too Slow</span> (Lead L=20)
+              </button>
+              <button class="btn-preset" onclick="window.app.loadScenarioPreset('early')">
+                <span style="color: #10b981;">🛫 Too Early to Plan</span> (c60, RUL &gt; 68)
+              </button>
+            </div>
+          </div>
+
+          <!-- Input Parameters Form -->
+          <div class="card">
+            <h3 class="card-title">Flight & Logistics Inputs</h3>
+
+            <div class="form-group">
+              <label class="form-label" for="decision-engine-select">Target Engine Unit</label>
+              <select id="decision-engine-select" class="form-select">
+                <!-- Dynamically populated 1 to 100 -->
+              </select>
+            </div>
+
+            <div class="form-group">
+              <div class="form-label">
+                <span>Flight Cycle Replay</span>
+                <span id="decision-cycle-val" class="slider-val">186</span>
+              </div>
+              <div class="slider-container">
+                <input type="range" id="decision-cycle-slider" min="30" max="300" value="186">
+              </div>
+            </div>
+
+            <div class="form-group">
+              <div class="form-label">
+                <span>Spare Part Lead Time (L)</span>
+                <span id="decision-lead-val" class="slider-val">8 cyc</span>
+              </div>
+              <div class="slider-container">
+                <input type="range" id="decision-lead-slider" min="1" max="30" value="8">
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">
+                <span>Technician Slots (Offset Cycles)</span>
+                <span style="font-size: 0.72rem; color: var(--text-dim);">Click x to remove</span>
+              </label>
+              <div class="chips-container" id="tech-chips-container">
+                <!-- Dynamically filled with chips -->
+                <input type="number" id="tech-chip-input" placeholder="+add slot" class="chip-input" min="0" max="100">
+              </div>
+            </div>
+
+            <!-- Collapsible Cost Parameters -->
+            <details style="margin-top: 1rem; border-top: 1px solid var(--border); padding-top: 0.75rem;">
+              <summary style="font-size: 0.82rem; font-weight: 600; color: #93c5fd; cursor: pointer; margin-bottom: 0.75rem;">
+                ⚙️ Advanced Cost Parameters ($)
+              </summary>
+              <div class="form-group">
+                <label class="form-label">Unscheduled Failure Cost (C_fail)</label>
+                <input type="number" id="param-c-fail" class="form-input" value="10000" step="500">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Planned Service Cost (C_plan)</label>
+                <input type="number" id="param-c-plan" class="form-input" value="2000" step="100">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Inventory Holding Cost / cyc (C_hold)</label>
+                <input type="number" id="param-c-hold" class="form-input" value="100" step="10">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Spare Part Acquisition (C_part)</label>
+                <input type="number" id="param-c-part" class="form-input" value="300" step="50">
+              </div>
+            </details>
+
+            <div style="margin-top: 1.25rem; display: flex; flex-direction: column; gap: 0.6rem;">
+              <button id="btn-run-agentic" class="btn-primary">
+                <span>🚀 Run AI Agents (LangGraph SSE)</span>
+              </button>
+              <div id="btn-replay-container" class="term-tooltip" style="width: 100%; display: block;" data-tooltip="No recording exists for this engine and cycle. Run a live agent recording first.">
+                <button id="btn-replay-agentic" class="btn-primary" style="background: linear-gradient(135deg, #334155 0%, #1e293b 100%); border-color: #475569;" disabled>
+                  <span>📼 Replay of a recorded run</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Results Column -->
+        <div>
+          <!-- Outside Planning Horizon Alert Box (conditional) -->
+          <div id="box-outside-horizon" class="info-notice" style="display: none;">
+            <div style="font-size: 1.5rem;">🛫</div>
+            <div>
+              <strong style="color: #93c5fd; font-size: 1rem; display: block; margin-bottom: 0.25rem;">No maintenance needed yet</strong>
+              <p id="outside-horizon-text">
+                Predicted RUL is above the planning horizon (68 cycles = lead time 8 + window 60). The agents start planning when it drops below this.
+              </p>
+            </div>
+          </div>
+
+          <!-- Inside Horizon: Key Metrics Grid -->
+          <div id="box-inside-horizon">
+            <!-- Prognosis Bar -->
+            <div class="rul-interval-box">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span style="font-weight: 700; font-size: 0.85rem; color: #93c5fd;">LSTM PROGNOSIS & 90% CONFIDENCE INTERVAL</span>
+                <span id="decision-rul-badge" class="badge badge-planned">Pred RUL: --</span>
+              </div>
+              <div class="interval-track" id="rul-interval-track">
+                <div class="interval-range" id="rul-interval-range" style="left: 30%; width: 40%;"></div>
+                <div class="interval-point" id="rul-interval-point" style="left: 50%;"></div>
+              </div>
+              <div style="display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--text-dim); font-family: var(--font-mono);">
+                <span id="interval-lower-lbl">Lower: --</span>
+                <span id="interval-mid-lbl" style="color: #38bdf8;">Median: --</span>
+                <span id="interval-upper-lbl">Upper: --</span>
+              </div>
+            </div>
+
+            <!-- KPI Metric Cards -->
+            <div class="grid-kpis" style="margin-bottom: 1rem;">
+              <div class="kpi-card ok">
+                <div class="kpi-title">Recommended Cycle</div>
+                <div class="kpi-value" id="kpi-rec-cycle" style="color: #38bdf8;">--</div>
+                <div class="kpi-subtitle" id="kpi-rec-offset">Offset: --</div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-title">Failure Risk P(Fail)</div>
+                <div class="kpi-value" id="kpi-fail-risk" style="color: var(--status-planned);">--</div>
+                <div class="kpi-subtitle">Tail cumulative risk</div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-title">Expected Cost Rate</div>
+                <div class="kpi-value" id="kpi-cost-rate" style="color: var(--text-main);">$0.00</div>
+                <div class="kpi-subtitle">C(s)/E(s) renewal cost</div>
+              </div>
+              <div class="kpi-card" id="card-escalation-status">
+                <div class="kpi-title">Escalation Status</div>
+                <div class="kpi-value" id="kpi-escalation" style="font-size: 1.3rem; margin-top: 0.4rem;">NO</div>
+                <div class="kpi-subtitle">Standard schedule</div>
+              </div>
+            </div>
+
+            <!-- Ground Truth strictly evaluation only -->
+            <div style="display: flex; align-items: center; justify-content: flex-end; font-size: 0.75rem; color: var(--text-dim); margin-bottom: 0.5rem;">
+              <span>Ground Truth Final RUL: <strong id="ground-truth-rul" style="color: #cbd5e1;">--</strong> cycles</span>
+              <span class="eval-only-tag">Evaluation Only &bull; Hidden from Agents</span>
+            </div>
+
+            <!-- Decision Timeline Visual -->
+            <div class="timeline-card">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span style="font-weight: 700; font-size: 0.82rem; color: var(--text-muted); text-transform: uppercase;">
+                  Logistics & Maintenance Execution Timeline
+                </span>
+                <span style="font-size: 0.75rem; color: var(--text-dim); font-family: var(--font-mono);">Flight Cycles</span>
+              </div>
+              <div class="timeline-bar-wrapper" id="timeline-bar-container">
+                <!-- Timeline markers rendered dynamically -->
+              </div>
+              <div style="display: flex; flex-wrap: wrap; gap: 1rem; font-size: 0.72rem; color: var(--text-dim);">
+                <span style="display: flex; align-items: center; gap: 0.3rem;"><span style="width: 8px; height: 8px; background: #38bdf8; display: inline-block;"></span> Now (Current Flight)</span>
+                <span style="display: flex; align-items: center; gap: 0.3rem;"><span style="width: 8px; height: 8px; background: #f59e0b; display: inline-block;"></span> Spare Delivery Ready</span>
+                <span style="display: flex; align-items: center; gap: 0.3rem;"><span style="width: 8px; height: 8px; background: #a855f7; display: inline-block;"></span> Technician Slot</span>
+                <span style="display: flex; align-items: center; gap: 0.3rem;"><span style="width: 8px; height: 8px; background: #10b981; display: inline-block;"></span> Chosen Service Cycle</span>
+                <span style="display: flex; align-items: center; gap: 0.3rem;"><span style="width: 8px; height: 8px; background: rgba(239, 68, 68, 0.5); display: inline-block;"></span> Predicted Failure Range</span>
+              </div>
+            </div>
+
+            <!-- Plain English "Why this cycle" -->
+            <div class="card" style="border-left: 3px solid #38bdf8;">
+              <h4 style="font-size: 0.85rem; color: #93c5fd; margin-bottom: 0.35rem; text-transform: uppercase;">Plain-English Decision Rationale</h4>
+              <p id="decision-rationale-text" style="font-size: 0.88rem; color: #e2e8f0; line-height: 1.45;">
+                Loading rationale...
+              </p>
+            </div>
+
+            <!-- Candidate Cycles Table -->
+            <div class="card">
+              <h4 class="card-title">Candidate Maintenance Opportunities</h4>
+              <div class="table-responsive" style="max-height: 220px;">
+                <table id="candidate-table">
+                  <thead>
+                    <tr>
+                      <th>Cycle</th>
+                      <th>Offset (+cyc)</th>
+                      <th>Feasible</th>
+                      <th>Part Ready</th>
+                      <th>Tech Ready</th>
+                      <th>Expected Cost Rate</th>
+                      <th>Failure Risk P(Fail)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="candidate-table-body">
+                    <!-- Populated dynamically -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sensor Telemetry & Degradation Chart (Chart.js) -->
+          <div class="card">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+              <h4 class="card-title" style="margin-bottom: 0;">Degradation Telemetry & RUL Trajectory</h4>
+              <div style="display: flex; gap: 0.4rem;" id="sensor-toggle-buttons">
+                <button class="badge badge-llm" onclick="window.app.toggleTelemetryChart('rul')">RUL Trajectory</button>
+                <button class="badge badge-ai" onclick="window.app.toggleTelemetryChart('sensor_2')">sensor_2 (LPC Temp)</button>
+                <button class="badge badge-ai" onclick="window.app.toggleTelemetryChart('sensor_9')">sensor_9 (Core Speed)</button>
+                <button class="badge badge-ai" onclick="window.app.toggleTelemetryChart('sensor_11')">sensor_11 (HPC Press)</button>
+                <button class="badge badge-ai" onclick="window.app.toggleTelemetryChart('sensor_14')">sensor_14 (Corr Speed)</button>
+              </div>
+            </div>
+            <div class="chart-container">
+              <canvas id="telemetryChart"></canvas>
+            </div>
+          </div>
+
+          <!-- AI Agents Live Execution Stream Pane (LangGraph SSE) -->
+          <div class="card" id="agent-stream-panel" style="border-top: 3px solid #06b6d4;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <div style="display: flex; align-items: center; gap: 0.5rem;">
+                <span class="badge badge-ai">LangGraph Agent Stream</span>
+                <span id="stream-status-pill" style="font-size: 0.8rem; color: var(--text-dim);">Ready</span>
+              </div>
+              <div style="font-family: var(--font-mono); font-size: 0.8rem; color: #38bdf8;">
+                Elapsed: <span id="stream-elapsed-ticker">0.00s</span>
+              </div>
+            </div>
+
+            <!-- Fallback Alert Box -->
+            <div id="stream-fallback-alert" class="fallback-banner" style="display: none;">
+              <span>⚠️</span>
+              <div>
+                <strong>Fallback Triggered:</strong>
+                <span id="fallback-reason-text">LLM rate-limit or timeout. Safely fell back to deterministic rule-based coordinator.</span>
+              </div>
+            </div>
+
+            <!-- Live Step Rows -->
+            <div class="stream-steps" id="stream-steps-list">
+              <div style="color: var(--text-dim); padding: 0.5rem 0;">Click "Run AI Agents" above to observe live multi-agent deliberation.</div>
+            </div>
+
+            <!-- Side-by-side comparison: Rule-based vs LangGraph -->
+            <div class="comparison-grid" id="comp-results-container" style="display: none;">
+              <div class="comp-box" id="comp-box-coordinator">
+                <div style="font-size: 0.72rem; color: var(--text-dim); text-transform: uppercase; font-weight: 700;">Deterministic Rule-Based</div>
+                <div style="font-size: 1.2rem; font-weight: 800; font-family: var(--font-mono); margin: 0.25rem 0;" id="comp-rule-cycle">Cycle --</div>
+                <div style="font-size: 0.78rem; color: var(--text-muted);" id="comp-rule-cost">Cost: $--</div>
+              </div>
+              <div class="comp-box" id="comp-box-langgraph">
+                <div style="font-size: 0.72rem; color: var(--text-dim); text-transform: uppercase; font-weight: 700;">LangGraph Agentic Layer</div>
+                <div style="font-size: 1.2rem; font-weight: 800; font-family: var(--font-mono); margin: 0.25rem 0;" id="comp-graph-cycle">Cycle --</div>
+                <div style="font-size: 0.78rem; color: var(--text-muted);" id="comp-graph-status">Status: Validated</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         4. POLICY COMPARISON
+         ======================================================================= -->
+    <section id="tab-policy" class="tab-pane" role="tabpanel" aria-labelledby="tab-btn-policy">
+      <div class="section-header">
+        <h1 class="section-title">📊 Fleet Policy Benchmark & Economics</h1>
+        <div class="section-explainer-grid">
+          <div class="explainer-box">
+            <div class="explainer-label">What am I looking at?</div>
+            <p>Evaluation results of 5 maintenance strategies across 100 test turbofan engines from the canonical benchmark (<code>outputs/results_final.json</code>). Policies are evaluated under 3 operational stress scenarios.</p>
+          </div>
+          <div class="explainer-box how-to-read">
+            <div class="explainer-label">How to read it</div>
+            <p>Select Scenario A, B, or C below. The summary cards display exact cost savings computed dynamically from the benchmark. Review the caveat for Scenario A regarding technician queues.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Scenario Selector & Caveat Note -->
+      <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem;">
+          <label style="font-weight: 700; font-size: 0.9rem; color: #93c5fd;">Select Operational Scenario:</label>
+          <div style="display: flex; gap: 0.5rem;">
+            <button class="btn-preset active" id="btn-scen-a" onclick="window.app.loadPolicyScenario('A')">Scenario A (Baseline)</button>
+            <button class="btn-preset" id="btn-scen-b" onclick="window.app.loadPolicyScenario('B')">Scenario B (Constrained Logistics)</button>
+            <button class="btn-preset" id="btn-scen-c" onclick="window.app.loadPolicyScenario('C')">Scenario C (Severe Bottlenecks)</button>
+          </div>
+        </div>
+
+        <!-- Scenario A Caveat Notice -->
+        <div id="scen-a-caveat" class="info-notice" style="margin-bottom: 1rem;">
+          <span>ℹ️</span>
+          <div>
+            <strong>Operational Regimes & Congestion:</strong>
+            In Scenario A (constant capacity of 4 technicians, zero congestion, offered load &lt; 1.0), the Agent-Interval policy is slightly worse or equivalent to simple periodic replacement due to conservative safety margins under zero queuing delays. Multi-agent scheduling demonstrates massive double-digit cost savings in congested or dynamic regimes (Scenarios B and C).
+          </div>
+        </div>
+
+        <!-- Savings KPI Cards -->
+        <div class="grid-kpis">
+          <div class="kpi-card ok">
+            <div class="kpi-title">Agent-Interval Total Cost</div>
+            <div class="kpi-value" id="policy-kpi-cost" style="color: #10b981;">$--</div>
+            <div class="kpi-subtitle">Multi-Agent Strategy</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-title">Savings vs Run-to-Failure</div>
+            <div class="kpi-value" id="policy-kpi-save-rtf" style="color: #38bdf8;">--%</div>
+            <div class="kpi-subtitle" id="policy-kpi-save-rtf-dollars">Saved: $--</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-title">Savings vs Naive Periodic</div>
+            <div class="kpi-value" id="policy-kpi-save-naive" style="color: #38bdf8;">--%</div>
+            <div class="kpi-subtitle" id="policy-kpi-save-naive-dollars">Saved: $--</div>
+          </div>
+        </div>
+
+        <!-- Chart.js Policy Cost Comparison Bar Chart -->
+        <div class="chart-container" style="height: 320px; margin-bottom: 1.5rem;">
+          <canvas id="policyComparisonChart"></canvas>
+        </div>
+
+        <!-- Full Benchmark Table -->
+        <h3 class="card-title">Comprehensive Policy Benchmark Metrics</h3>
+        <div class="table-responsive">
+          <table id="policy-benchmark-table">
+            <thead>
+              <tr>
+                <th>Policy Strategy</th>
+                <th>Total Fleet Cost</th>
+                <th>Avg Cost / Engine</th>
+                <th>Unscheduled Failures</th>
+                <th>Unplanned %</th>
+                <th>Savings vs RTF</th>
+                <th>Savings vs Naive</th>
+              </tr>
+            </thead>
+            <tbody id="policy-benchmark-table-body">
+              <!-- Dynamically populated -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         5. SENSITIVITY
+         ======================================================================= -->
+    <section id="tab-sensitivity" class="tab-pane" role="tabpanel" aria-labelledby="tab-btn-sensitivity">
+      <div class="section-header">
+        <h1 class="section-title">📈 Phase 7 Parameter Sensitivity Analysis</h1>
+        <div class="section-explainer-grid">
+          <div class="explainer-box">
+            <div class="explainer-label">What am I looking at?</div>
+            <p>Sensitivity analysis from <code>outputs/phase7_results.json</code> sweeping two critical parameters: spare part lead times ($L \in \{4, 8, 12, 16\}$ flight cycles) and catastrophic failure penalties ($C_{\text{fail}} \in \{\$10k, \$20k, \$40k\}$).</p>
+          </div>
+          <div class="explainer-box how-to-read">
+            <div class="explainer-label">How to read it</div>
+            <p>Notice how Agent-Interval maintains zero or near-zero unplanned failures even as spare parts take 4x longer to arrive, and how cost savings expand dramatically when failure penalties increase.</p>
+          </div>
+        </div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem;">
+        <!-- Lead Time Sweep Card -->
+        <div class="card">
+          <h3 class="card-title">Lead Time Sensitivity Sweep (L &isin; [4, 8, 12, 16])</h3>
+          <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">
+            Assesses operational vulnerability when supply-chain disruptions quadruple spare part delivery delays.
+          </p>
+          <div class="chart-container" style="height: 240px; margin-bottom: 1rem;">
+            <canvas id="sensitivityLeadChart"></canvas>
+          </div>
+          <div class="table-responsive">
+            <table id="table-sensitivity-lead">
+              <thead>
+                <tr>
+                  <th>Lead Time (L)</th>
+                  <th>Agent Cost</th>
+                  <th>Naive Cost</th>
+                  <th>Agent Failures</th>
+                  <th>Savings ($)</th>
+                </tr>
+              </thead>
+              <tbody id="table-body-sensitivity-lead">
+                <!-- Dynamically populated from /api/sensitivity -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Failure Penalty Sweep Card -->
+        <div class="card">
+          <h3 class="card-title">Failure Penalty Sensitivity (C_fail &isin; [$10k, $20k, $40k])</h3>
+          <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">
+            Measures policy economic resilience when in-flight catastrophic failures become exponentially more punitive.
+          </p>
+          <div class="chart-container" style="height: 240px; margin-bottom: 1rem;">
+            <canvas id="sensitivityPenaltyChart"></canvas>
+          </div>
+          <div class="table-responsive">
+            <table id="table-sensitivity-penalty">
+              <thead>
+                <tr>
+                  <th>C_fail Penalty</th>
+                  <th>Agent Cost</th>
+                  <th>RTF Cost</th>
+                  <th>Agent Failures</th>
+                  <th>Savings %</th>
+                </tr>
+              </thead>
+              <tbody id="table-body-sensitivity-penalty">
+                <!-- Dynamically populated from /api/sensitivity -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         6. HOW IT WORKS
+         ======================================================================= -->
+    <section id="tab-howitworks" class="tab-pane" role="tabpanel" aria-labelledby="tab-btn-howitworks">
+      <div class="section-header">
+        <h1 class="section-title">⚙️ Architecture, Mathematics & Verification</h1>
+        <div class="section-explainer-grid">
+          <div class="explainer-box">
+            <div class="explainer-label">What am I looking at?</div>
+            <p>The mathematical and algorithmic foundation behind Fleet AI Operations, detailing renewal reward theory, empirical binned-residual interval (from out-of-fold errors) calibration, LSTM deep learning architecture, and strict zero-leakage information rules.</p>
+          </div>
+          <div class="explainer-box how-to-read">
+            <div class="explainer-label">How to read it</div>
+            <p>Study each mathematical term in the Renewal Reward equation to understand how the Cost Agent trades off maintenance early-waste vs failure risk. Review the table of information rules to verify that no ground-truth cheating occurs.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Renewal Reward Math -->
+      <div class="card">
+        <h2 class="card-title">1. Renewal Reward Optimization Formula</h2>
+        <p style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: 0.75rem;">
+          Under renewal reward theory, operating an engine across repeated life cycles minimizes total long-run cost per unit time by choosing a planned replacement cycle <em>s</em> that minimizes:
+        </p>
+        <div style="background: #020617; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 1rem; font-family: var(--font-mono); font-size: 0.95rem; color: #38bdf8; margin-bottom: 1rem;">
+          r(s) = E[ Cost(s) ] / E[ Life(s) ] = C(s) / E(s)
+        </div>
+        <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.5rem;">Where the expected cycle cost C(s) comprises 4 distinct terms:</p>
+        <ul style="font-size: 0.85rem; color: #cbd5e1; margin-left: 1.5rem; line-height: 1.8;">
+          <li><code>C_plan &times; (1 - P_fail(s))</code>: Scheduled maintenance cost ($2,000) incurred if the engine survives to cycle <em>s</em>.</li>
+          <li><code>C_fail &times; P_fail(s)</code>: Unscheduled emergency failure penalty ($20,000) incurred if failure precedes cycle <em>s</em>.</li>
+          <li><code>C_hold &times; max(0, s - L)</code>: Inventory holding cost ($50/cycle) from when the ordered spare arrives until consumed.</li>
+          <li><code>C_part</code>: Fixed acquisition cost ($5,000) for the replacement turbofan module.</li>
+        </ul>
+        <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.75rem;">
+          The expected cycle duration is <code>E(s) = age + min(s, E[RUL | survival])</code>.
+        </p>
+      </div>
+
+      <!-- Zero Leakage Information Rules -->
+      <div class="card">
+        <h2 class="card-title">2. Information Barrier & Strict Zero-Leakage Information Rules</h2>
+        <div class="table-responsive">
+          <table>
+            <thead>
+              <tr>
+                <th>Component</th>
+                <th>Information Available</th>
+                <th>Strictly Prohibited Information</th>
+                <th>Verification Safeguard</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Prognostic Agent</strong></td>
+                <td>Past telemetry history up to current cycle <em>t</em></td>
+                <td>True failure cycle / ground-truth RUL</td>
+                <td>C-MAPSS test units only; RUL hidden until post-sim eval</td>
+              </tr>
+              <tr>
+                <td><strong>Resource Agent</strong></td>
+                <td>Hangar technician calendars & lead time <em>L</em></td>
+                <td>Engine degradation state or RUL bounds</td>
+                <td>Modular interface returning only boolean slot feasibility</td>
+              </tr>
+              <tr>
+                <td><strong>Cost Agent</strong></td>
+                <td>Cost parameters & failure risk <em>P(Fail)</em></td>
+                <td>Technician schedule internals or raw telemetry</td>
+                <td>Evaluates only candidates marked feasible by Resource Agent</td>
+              </tr>
+              <tr>
+                <td><strong>LangGraph Layer</strong></td>
+                <td>Candidate cost table & agent tool outputs</td>
+                <td>Any direct simulator state manipulation</td>
+                <td>Deterministic validator enforces tool output integrity</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- LSTM Deep Learning Architecture -->
+      <div class="card">
+        <h2 class="card-title">3. Deep Learning LSTM Architecture & Empirical Binned-Residual Intervals (from out-of-fold errors)</h2>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; margin-top: 0.75rem;">
+          <div class="explainer-box">
+            <strong style="color: #38bdf8;">Network Architecture</strong>
+            <ul style="font-size: 0.82rem; margin-top: 0.5rem; line-height: 1.6; color: var(--text-muted);">
+              <li>Input: 14 cleaned sensor channels + 3 operational settings</li>
+              <li>Sliding window length: 30 flight cycles</li>
+              <li>2-layer Recurrent LSTM (64 hidden units each, dropout 0.2)</li>
+              <li>Dense linear regression head predicting continuous RUL</li>
+              <li>Piecewise-linear RUL capping at 125 cycles during training</li>
+            </ul>
+          </div>
+          <div class="explainer-box">
+            <strong style="color: #10b981;">Empirical Binned-Residual Interval (from out-of-fold errors)</strong>
+            <ul style="font-size: 0.82rem; margin-top: 0.5rem; line-height: 1.6; color: var(--text-muted);">
+              <li>Calibrated on 100 out-of-fold cross-validation engines</li>
+              <li>Residuals partitioned into predicted-RUL bins</li>
+              <li>Non-parametric empirical quantiles (5th and 95th percentiles)</li>
+              <li>Guarantees 90% empirical coverage without Gaussian assumption</li>
+              <li>Test set RMSE: 14.8 cycles; NASA challenge score: 295.4</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- App Footer -->
+  <footer class="app-footer">
+    <p>Fleet AI Operations Control Room &bull; NASA Ames Prognostics Center of Excellence C-MAPSS FD001 Turbofan Benchmark</p>
+    <p style="margin-top: 0.25rem;">Built with FastAPI, LangGraph, Chart.js &bull; Zero True-RUL Leakage Guaranteed</p>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

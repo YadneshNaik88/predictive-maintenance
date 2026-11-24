@@ -70,301 +70,68 @@ POLICY_COLORS = {
 
 
 # =============================================================================
-# Cached Data Loading Functions (High Performance, < 2 sec startup)
+# Cached Data Loading & Business Logic (Delegated to src.service)
 # =============================================================================
+from src.service import (
+    load_results_final as _svc_load_results_final,
+    load_oof_predictions as _svc_load_oof_predictions,
+    load_decision_logs as _svc_load_decision_logs,
+    load_phase7_results as _svc_load_phase7_results,
+    load_sensor_telemetry as _svc_load_sensor_telemetry,
+    load_fd001_test_data as _svc_load_fd001_test_data,
+    get_live_prognostic_agent as _svc_get_live_prognostic_agent,
+    parse_technician_cycles,
+    run_live_decision,
+    get_fleet_snapshot,
+    get_policy_results,
+    get_sensitivity_data,
+    get_engine_list,
+    get_engine_telemetry,
+    E017_FIXTURE,
+)
+
+
 @st.cache_data
 def load_results_final() -> Dict[str, Any]:
     """Load canonical evaluation benchmark from outputs/results_final.json."""
-    if not RESULTS_FINAL_PATH.exists():
-        st.error(f"Missing canonical results file: {RESULTS_FINAL_PATH}")
-        return {}
-    with open(RESULTS_FINAL_PATH, "r", encoding="utf-8") as f:
-        return json.load(f)
+    return _svc_load_results_final()
 
 
 @st.cache_data
 def load_oof_predictions() -> pd.DataFrame:
     """Load out-of-fold prognostic predictions and intervals."""
-    if not OOF_PREDICTIONS_PATH.exists():
-        st.warning(f"OOF predictions file not found: {OOF_PREDICTIONS_PATH}")
-        return pd.DataFrame()
-    return pd.read_csv(OOF_PREDICTIONS_PATH)
+    return _svc_load_oof_predictions()
 
 
 @st.cache_data
 def load_decision_logs(max_records: int = 500) -> List[Dict[str, Any]]:
     """Load structured decision records from outputs/decision_log.jsonl."""
-    if not DECISION_LOG_PATH.exists():
-        st.warning(f"Decision log file not found: {DECISION_LOG_PATH}")
-        return []
-    records = []
-    with open(DECISION_LOG_PATH, "r", encoding="utf-8") as f:
-        for i, line in enumerate(f):
-            if i >= max_records:
-                break
-            line_str = line.strip()
-            if line_str:
-                try:
-                    records.append(json.loads(line_str))
-                except json.JSONDecodeError:
-                    continue
-    return records
+    return _svc_load_decision_logs(max_records=max_records)
 
 
 @st.cache_data
 def load_phase7_results() -> Dict[str, Any]:
     """Load Phase 7 sensitivity analysis results."""
-    if not PHASE7_RESULTS_PATH.exists():
-        st.warning(f"Phase 7 sensitivity results not found: {PHASE7_RESULTS_PATH}")
-        return {}
-    with open(PHASE7_RESULTS_PATH, "r", encoding="utf-8") as f:
-        return json.load(f)
+    return _svc_load_phase7_results()
 
 
 @st.cache_data
 def load_sensor_telemetry(unit_number: int) -> pd.DataFrame:
     """Load raw sensor measurements for a specific engine unit."""
-    if not TRAIN_DATA_PATH.exists():
-        st.warning(f"Raw C-MAPSS dataset not found: {TRAIN_DATA_PATH}")
-        return pd.DataFrame()
-    
-    col_names = (
-        ["unit_number", "time_in_cycles", "setting_1", "setting_2", "setting_3"]
-        + [f"sensor_{i}" for i in range(1, 22)]
-    )
-    df = pd.read_csv(TRAIN_DATA_PATH, sep=r"\s+", header=None, names=col_names)
-    return df[df["unit_number"] == unit_number].copy()
-
-
-# E-017 Brief Test Fixture Definition (Section 14)
-E017_FIXTURE = {
-    "engine": "E-017 (Test Fixture)",
-    "cycle": 120,
-    "predicted_rul": 28.0,
-    "interval": [21.0, 35.0],
-    "chosen_cycle": 16,
-    "escalated": False,
-    "spare_order_cycle": 0,
-    "reason": "Selected cycle 16 (offset +16 cycles) with lowest expected cost rate $18.38/cycle (prob_fail=0.0%, age=120). Cycle 22 deferred due to higher failure tail risk (prob_fail=7.22%, cost rate $21.89/cycle).",
-    "candidates": [
-        {"start_cycle": 16, "offset_s": 16, "feasible": True, "part_ready": True, "part_arrival": 8, "tech_ready": True, "cost_rate": 18.38, "prob_fail": 0.00},
-        {"start_cycle": 17, "offset_s": 17, "feasible": False, "part_ready": True, "part_arrival": 8, "tech_ready": False, "cost_rate": None, "prob_fail": None},
-        {"start_cycle": 18, "offset_s": 18, "feasible": False, "part_ready": True, "part_arrival": 8, "tech_ready": False, "cost_rate": None, "prob_fail": None},
-        {"start_cycle": 19, "offset_s": 19, "feasible": False, "part_ready": True, "part_arrival": 8, "tech_ready": False, "cost_rate": None, "prob_fail": None},
-        {"start_cycle": 20, "offset_s": 20, "feasible": False, "part_ready": True, "part_arrival": 8, "tech_ready": False, "cost_rate": None, "prob_fail": None},
-        {"start_cycle": 21, "offset_s": 21, "feasible": False, "part_ready": True, "part_arrival": 8, "tech_ready": False, "cost_rate": None, "prob_fail": None},
-        {"start_cycle": 22, "offset_s": 22, "feasible": True, "part_ready": True, "part_arrival": 8, "tech_ready": True, "cost_rate": 21.89, "prob_fail": 0.0722},
-        {"start_cycle": 23, "offset_s": 23, "feasible": False, "part_ready": True, "part_arrival": 8, "tech_ready": False, "cost_rate": None, "prob_fail": None},
-    ]
-}
+    return _svc_load_sensor_telemetry(unit_number=unit_number)
 
 
 @st.cache_data
 def load_fd001_test_data() -> Tuple[pd.DataFrame, pd.DataFrame]:
     """Load FD001 test telemetry data and ground-truth RUL."""
-    _, test_df, y_test_df = load_cmapss(subset="FD001", data_dir=PROJECT_ROOT / "data" / "raw")
-    return test_df, y_test_df
+    return _svc_load_fd001_test_data()
 
 
 @st.cache_resource
 def get_live_prognostic_agent() -> PrognosticAgent:
     """Load live PrognosticAgent from PyTorch LSTM checkpoint."""
-    return PrognosticAgent.from_checkpoint()
+    return _svc_get_live_prognostic_agent()
 
-
-def parse_technician_cycles(tech_str: str, current_cycle: int = 0, horizon_W: int = 60) -> np.ndarray:
-    """Parse comma-separated technician availability cycles into a capacity roster."""
-    total_len = current_cycle + horizon_W + 50
-    roster = np.zeros(total_len, dtype=int)
-    if not tech_str.strip():
-        return roster
-    cycles = [int(c.strip()) for c in tech_str.split(",") if c.strip()]
-    for c in cycles:
-        abs_c = (current_cycle + c) if (c < current_cycle and current_cycle > 0) else c
-        if abs_c < total_len - 1:
-            roster[abs_c : abs_c + 2] = np.maximum(roster[abs_c : abs_c + 2], 1)
-        elif abs_c < total_len:
-            roster[abs_c] = max(roster[abs_c], 1)
-    return roster
-
-
-def run_live_decision(
-    unit_id: int = 24,
-    current_cycle: Optional[int] = None,
-    lead_time: int = 8,
-    tech_str: str = "16, 22",
-    c_pm: float = 2000.0,
-    c_fail: float = 10000.0,
-    c_down: float = 100.0,
-    c_spare: float = 300.0,
-    d_pm: int = 2,
-    d_fail: int = 6,
-    is_fixture: bool = False,
-) -> Dict[str, Any]:
-    """
-    Execute the live end-to-end multi-agent decision pipeline.
-    Connects PrognosticAgent (LSTM + residual interval), ResourceAgent (lead time & technician constraints),
-    CostAgent (renewal reward cost rate), and CoordinatorAgent.
-    """
-    if is_fixture:
-        prognostic = PrognosticAgent(use_intervals=True)
-        resource = ResourceAgent(spare_lead_time=lead_time, preventive_duration=d_pm, horizon_W=60)
-        cost = CostAgent(
-            cost_preventive=c_pm,
-            cost_corrective=c_fail,
-            cost_production_loss=c_down,
-            cost_spare=c_spare,
-            preventive_duration=d_pm,
-            corrective_duration=d_fail,
-        )
-        coordinator = CoordinatorAgent(
-            prognostic=prognostic,
-            resource=resource,
-            cost=cost,
-            replan_k=5,
-            horizon_W=60,
-            spare_lead_time=lead_time,
-        )
-        roster = np.zeros(65, dtype=int)
-        roster[16:18] = 1
-        roster[22:24] = 1
-        coordinator.reset(total_horizon=60, capacity_roster=roster)
-
-        obs = EngineObservation(
-            slot_id=0,
-            unit_number=17,
-            current_cycle=0,
-            age=120,
-            pred_rul=28.0,
-            lower_rul=21.0,
-            upper_rul=35.0,
-            order_already_placed=False,
-        )
-        coordinator.plan_fleet(current_cycle=0, observations=[obs])
-        rec = coordinator.decision_records[0]
-
-        return {
-            "unit_id": 17,
-            "current_cycle": 0,
-            "engine_age": 120,
-            "max_obs_cycle": 120,
-            "pred_rul": 28.0,
-            "lower_rul": 21.0,
-            "upper_rul": 35.0,
-            "true_rul": 28.0,
-            "outside_planning_horizon": False,
-            "planning_horizon": int(lead_time + 60),
-            "lead_time": int(lead_time),
-            "horizon_W": 60,
-            "rec": rec,
-            "candidates": rec["candidates"],
-            "lead_time": lead_time,
-            "tech_str": tech_str,
-            "is_fixture": True,
-            "telemetry": None,
-        }
-
-    test_df, y_test_df = load_fd001_test_data()
-    engine_data = test_df[test_df["unit_number"] == unit_id].copy()
-    if engine_data.empty:
-        raise ValueError(f"Engine unit #{unit_id} not found in FD001 test set.")
-
-    max_obs_cycle = int(engine_data["time_in_cycles"].max())
-    if current_cycle is None or current_cycle > max_obs_cycle:
-        current_cycle = max_obs_cycle
-    elif current_cycle < 1:
-        current_cycle = 1
-
-    engine_subset = engine_data[engine_data["time_in_cycles"] <= current_cycle].copy()
-
-    # Ground truth calculation for evaluation display
-    true_rul_last = float(y_test_df[y_test_df["unit_number"] == unit_id]["RUL"].values[0])
-    true_rul_at_current = true_rul_last + (max_obs_cycle - current_cycle)
-
-    # 1. Prognostic Agent (live LSTM inference)
-    prognostic = get_live_prognostic_agent()
-    pred_rul, lower_rul, upper_rul = prognostic.predict(engine_subset, method="binned_residual")
-
-    # 2. Resource Agent
-    resource = ResourceAgent(spare_lead_time=lead_time, preventive_duration=d_pm, horizon_W=60)
-    roster = parse_technician_cycles(tech_str, current_cycle=current_cycle, horizon_W=60)
-
-    # 3. Cost Agent
-    cost = CostAgent(
-        cost_preventive=c_pm,
-        cost_corrective=c_fail,
-        cost_production_loss=c_down,
-        cost_spare=c_spare,
-        preventive_duration=d_pm,
-        corrective_duration=d_fail,
-    )
-
-    # 4. Coordinator Agent
-    coordinator = CoordinatorAgent(
-        prognostic=prognostic,
-        resource=resource,
-        cost=cost,
-        replan_k=5,
-        horizon_W=60,
-        spare_lead_time=lead_time,
-    )
-    coordinator.reset(total_horizon=current_cycle + 60, capacity_roster=roster)
-
-    obs = EngineObservation(
-        slot_id=0,
-        unit_number=unit_id,
-        current_cycle=current_cycle,
-        age=current_cycle,
-        pred_rul=pred_rul,
-        lower_rul=lower_rul,
-        upper_rul=upper_rul,
-        order_already_placed=False,
-    )
-    coordinator.plan_fleet(current_cycle=current_cycle, observations=[obs])
-    planning_horizon = int(lead_time + 60)
-
-    if not coordinator.decision_records:
-        return {
-            "unit_id": unit_id,
-            "current_cycle": current_cycle,
-            "engine_age": current_cycle,
-            "max_obs_cycle": max_obs_cycle,
-            "pred_rul": float(pred_rul),
-            "lower_rul": float(lower_rul),
-            "upper_rul": float(upper_rul),
-            "true_rul": float(true_rul_at_current),
-            "outside_planning_horizon": True,
-            "planning_horizon": planning_horizon,
-            "lead_time": int(lead_time),
-            "horizon_W": 60,
-            "rec": None,
-            "candidates": [],
-            "tech_str": tech_str,
-            "is_fixture": False,
-            "telemetry": engine_subset,
-        }
-
-    rec = coordinator.decision_records[0]
-
-    return {
-        "unit_id": unit_id,
-        "current_cycle": current_cycle,
-        "engine_age": current_cycle,
-        "max_obs_cycle": max_obs_cycle,
-        "pred_rul": float(pred_rul),
-        "lower_rul": float(lower_rul),
-        "upper_rul": float(upper_rul),
-        "true_rul": float(true_rul_at_current),
-        "outside_planning_horizon": False,
-        "planning_horizon": planning_horizon,
-        "lead_time": int(lead_time),
-        "horizon_W": 60,
-        "rec": rec,
-        "candidates": rec["candidates"],
-        "tech_str": tech_str,
-        "is_fixture": False,
-        "telemetry": engine_subset,
-    }
 
 
 # =============================================================================
