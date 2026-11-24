@@ -12,3 +12,6 @@ outputs/decision_log_full.jsonl
 .env.*
 !.env.example
 
+# Browser cache & profiles
+chrome_profile/
+
