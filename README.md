@@ -9,7 +9,7 @@ This repository contains an end-to-end **Agentic Predictive Maintenance** system
 ```text
 predictive_maintenance/
 ├── app/
-│   └── app.py                      <- Phase 8 & 9: Streamlit Operations Dashboard (7 Pages, Live Demo)
+│   └── app.py                      <- Phase 8 & 9: Streamlit Operations Dashboard (9 Pages, Live Demo)
 ├── config/
 │   └── sim_params.yaml             <- Phase 5 fleet simulation parameters & costs
 ├── data/
@@ -46,13 +46,17 @@ predictive_maintenance/
 │   ├── policies.py                 <- Baseline maintenance policies & Diagnostic Oracle
 │   ├── agents.py                   <- 4 Collaborative Maintenance Scheduling Agents (live & replay)
 │   ├── agent_tools.py              <- LangChain @tool wrappers (closure session, zero leakage)
-│   └── agentic_graph.py            <- LangGraph StateGraph multi-agent orchestrator & guardrails
+│   ├── agentic_graph.py            <- LangGraph StateGraph multi-agent orchestrator & guardrails
+│   └── service.py                  <- Shared business logic & caching layer for Streamlit and FastAPI
 ├── tests/
 │   ├── test_simulator.py           <- Pytest suite verifying 11 simulator sanity checks & audits
 │   ├── test_agents.py              <- Pytest suite verifying 6 agent information & invariant checks
-│   ├── test_dashboard.py           <- Pytest suite verifying dashboard data schemas, live demo & AppTest
+│   ├── test_dashboard.py           <- Pytest suite verifying dashboard data schemas, live demo & AppTest (5 tests)
 │   ├── test_agent_tools.py         <- Pytest suite verifying 5 LangChain tool wrapper invariants
-│   └── test_agentic_graph.py       <- Pytest suite verifying 6 LangGraph agentic orchestration tests
+│   ├── test_agentic_graph.py       <- Pytest suite verifying 17 LangGraph agentic orchestration & resilience tests
+│   ├── test_service.py             <- Pytest suite verifying shared service layer parity & caching (5 tests)
+│   ├── test_api.py                 <- Pytest suite verifying FastAPI endpoints, validation, and SSE streaming (12 tests)
+│   └── test_web_smoke.py           <- Headless Playwright end-to-end smoke test for the web application (1 test)
 ├── web/
 │   ├── api.py                      <- FastAPI high-performance multi-agent backend & SSE streaming
 │   └── static/                     <- Operations Control Room frontend (HTML, CSS, JS, Chart.js)
@@ -71,15 +75,24 @@ predictive_maintenance/
 │   ├── agentic_eval.json           <- 31-engine comparative evaluation benchmark
 │   ├── demo_replays/               <- Pre-recorded real-LLM multi-agent runs (offline replay)
 │   ├── eda_plots/                  <- High-resolution (300 DPI) visualizations (01..24)
-│   └── dashboard_screenshots/      <- High-resolution screenshots of the 8 app pages
+│   ├── dashboard_screenshots/      <- High-resolution screenshots of the 9 Streamlit app pages
+│   └── web_screenshots/            <- High-resolution screenshots of the 6 web application sections
 ├── demo.py                         <- Live CLI demonstration script (rule-based & LangGraph agentic)
 ├── run_webapp.bat                  <- Windows one-click web application launcher
 ├── run_webapp.sh                   <- Linux/macOS one-click web application launcher
-├── scratch/
-│   ├── eval_agentic.py             <- 31-engine evaluation script (E-017 + Units 1..30)
-│   ├── record_demos.py             <- Pre-recording script for the 4 canonical demo scenarios
+├── scripts/
+│   ├── check_env.py                <- Groq credentials & API connectivity verification utility
+│   ├── eval_agentic.py             <- 31-engine batch evaluation script (E-017 + Units 1..30)
+│   ├── record_demos.py             <- Pre-recording utility for offline demo replay files
 │   └── capture_screenshots.py      <- Headless Chrome CDP screenshot capture utility
-├── requirements.txt                <- Project dependencies (pinned)
+├── archive/
+│   ├── README.md                   <- Guide to historical & experimental artifacts
+│   ├── scratch/                    <- Historical Phase 8b experiments, audits, and calibration scripts
+│   └── outputs/                    <- Archived baselines (results_final_v1.json, baseline_grid_*.csv)
+├── docs/
+│   └── results_final_8b_failed.json <- Documented negative result: Phase 8b strict reservation dispatch
+├── pytest.ini                      <- Pytest configuration (testpaths = tests, pythonpath = .)
+├── requirements.txt                <- Pinned project dependencies
 ├── PROJECT_STATUS.md               <- Project audit and status report
 └── README.md                       <- Comprehensive project documentation and findings
 ```
@@ -691,14 +704,15 @@ All 11 unit tests pass cleanly:
 ### 1. Install Dependencies
 ```bash
 pip install -r requirements.txt
+playwright install chromium
 ```
-*What to expect:* Installs all core packages: PyTorch, Pandas, NumPy, Scikit-Learn, SciPy, Matplotlib, Seaborn, Streamlit, PyYAML, Joblib, and Pytest.
+*What to expect:* Installs all pinned core dependencies (PyTorch, Pandas, NumPy, Scikit-Learn 1.9.0, SciPy, Matplotlib, Seaborn, Streamlit, FastAPI, Uvicorn, LangGraph, Pytest, Playwright) and installs the Playwright Chromium browser required for end-to-end frontend smoke tests.
 
 ### 2. Run Verification Test Suite
 ```bash
 pytest
 ```
-*What to expect:* Runs the complete 21-test verification test suite (`tests/test_agents.py`, `tests/test_dashboard.py`, `tests/test_simulator.py`). Verifies strict information rules (zero true-RUL leakage), technician reservation consistency, live LSTM sequence inference metrics match, the Section 14 E-017 benchmark fixture equivalence, and Streamlit `AppTest` headless verification across all 7 dashboard pages with 0 exceptions. All 21 tests pass in ~65s.
+*What to expect:* Runs the complete 62-test verification suite across all 8 test suites (`tests/test_simulator.py`, `tests/test_agents.py`, `tests/test_dashboard.py`, `tests/test_agent_tools.py`, `tests/test_agentic_graph.py`, `tests/test_service.py`, `tests/test_api.py`, `tests/test_web_smoke.py`). Verifies zero ground-truth leakage, technician conservation, deterministic and agentic graph decisions, shared service layer caching, FastAPI endpoints and SSE event streaming, and headless browser smoke testing across the full web application. All 62 tests pass.
 
 ### 3. Run Live Multi-Agent Demonstration Script
 ```bash
@@ -710,11 +724,18 @@ To run the canonical Section 14 E-017 benchmark fixture:
 python demo.py --engine 17 --lead-time 8 --technicians 16,22
 ```
 
-### 4. Launch Interactive Operations Dashboard
+### 4. Launch Operations Control Room (Web Application)
+```cmd
+run_webapp.bat
+```
+*(On Linux/macOS: `./run_webapp.sh`, or manually `uvicorn web.api:app --port 8000`)*
+*What to expect:* Launches the FastAPI backend and opens `http://localhost:8000` displaying the dark-themed Operations Control Room cockpit with 6 sections: Start Here, Fleet Console (100 aircraft), Decision Console (live what-if engine planning & LangGraph streaming), Policy Comparison, Sensitivity & Limitations, and How It Works.
+
+### 5. Launch Streamlit Operations Dashboard
 ```bash
 streamlit run app/app.py
 ```
-*What to expect:* Launches the web application locally (default: `http://localhost:8501`). Features 7 interactive pages:
+*What to expect:* Launches the complementary 9-page analytical Streamlit dashboard locally (default: `http://localhost:8501`):
 1. **Fleet Overview:** Replay fleet health snapshot across all 100 aircraft slots.
 2. **Engine Detail:** Individual engine telemetry, sensor trends, and degradation histories.
 3. **Decision Log Viewer:** Filterable audit trail of structured Coordinator decisions.
@@ -722,6 +743,7 @@ streamlit run app/app.py
 5. **Sensitivity & Limitations:** Parameter sweeps ($L$, $C_{\text{fail}}$) and structural nuance audits.
 6. **Technical Architecture:** Model cards, agent contracts, information rules, and hyperparameter tables.
 7. **Live Decision Demo:** Interactive live inference testing on any of the 100 test engines with custom operational constraints, sensor degradation plots, candidate evaluation tables, renewal trade-off curves, and plain-English rationales.
+8. **LangGraph Agents:** Live LLM agent deliberation with graph traces, guardrail audits, and SSE streaming.
 
 ---
 
@@ -1042,7 +1064,7 @@ To establish operational robustness, Experiment 6 sweeps two mission-critical pa
 2. **Technician Roster Lookahead:** The Multi-Agent System observes the published technician roster $W=60$ cycles ahead, whereas simple baseline policies (Run-to-Failure, Fixed-Interval, Naive-Threshold) react only to instantaneous engine state. The multi-agent advantage in Scenarios B & C stems directly from proactive load smoothing over technician bottlenecks.
 3. **The Diagnostic Oracle is Not an Operational Bound:** The Diagnostic Oracle is a condition-based policy with access to perfect RUL information but zero resource lookahead. In constrained environments, it triggers maintenance bursts during crew capacity dips, incurring queue delays. Agent-Interval outperforming the Oracle in Scenarios B and C ($1.335M vs $1.435M in B; $1.341M vs $1.429M in C) is a direct result of proactive capacity smoothing across the lookahead window, not a theoretical lower bound violation.
 4. **Reservations as Planning Hints vs. Greedy Shop Dispatch:** In the multi-agent system, the Resource Agent reserves technician-cycles over a rolling lookahead window $W=60$ as forward-looking planning hints to smooth shop load. However, physical dispatch in the discrete-event fleet simulator is instantaneous and greedy by priority for all policies: whenever free technicians exist at cycle $t$, the shop immediately dispatches the highest-priority ready job. As a result, an overdue or backlogged planned job can claim technician capacity before a reserved job's planned start cycle. This mechanism was audited in detail in the Scenario B (seed 42, slot 86) E-075 trace: E-075 held reservations for cycles 145–146, but two backlogged jobs (slots 41 and 89) started at cycle 144 ($C(144)=2$). When capacity dropped to $C(145)=1$, the ongoing job stalled and consumed the single available technician, preventing E-075 from starting; E-075 remained in the queue and failed at cycle 146. For Agent-Interval, empirical queue failures remain strictly 0.00 across all 20 evaluation seeds because its 10–25 cycle uncertainty buffers provide ample operational margin to absorb transient shop stalls.
-5. **Negative Result (Phase 8b Exploration — Strict Multi-Cycle Dispatch Rule):** In Phase 8b, an alternative dispatch rule was formally tested requiring that an agent-planned job start at cycle $t$ only if available capacity $C(c) - \text{committed}(c) - \text{other\_res}(c) \ge 1$ across *all* $D_{\text{pm}}=2$ cycles $c \in [t, t+D_{\text{pm}})$, granting reserved jobs strict priority. While this rule achieved zero preventive stalls, it eliminated critical operational slack. In Scenario B, where 11% of cycles have zero capacity ($C(t)=0$), planned engines ready for maintenance were blocked from entering the hangar if cycle $t+1$ had $C(t+1)=0$ or ongoing corrective repairs. The blocked engines continued operating until their true RUL expired, causing catastrophic failures in the queue. Each failure triggered a 6-cycle corrective repair ($D_{\text{fail}}=6$, taking absolute priority), which further locked out subsequent planned jobs. This generated an endogenous failure cascade: queue failures in Scenario B exploded from 0.00 to 272.2, and fleet cost surged from \$1.34M to \$6.57M. The strict multi-cycle dispatch rule was therefore reverted in favor of the resilient canonical v1 dispatch architecture where reservations guide forward scheduling while greedy priority handles real-time shop execution.
+5. **Negative Result Documentation (`docs/results_final_8b_failed.json`):** In Phase 8b, an alternative dispatch rule was formally tested requiring that an agent-planned job start at cycle $t$ only if available capacity $C(c) - \text{committed}(c) - \text{other\_res}(c) \ge 1$ across *all* $D_{\text{pm}}=2$ cycles $c \in [t, t+D_{\text{pm}})$, granting reserved jobs strict priority. While this rule achieved zero preventive stalls, it eliminated critical operational slack. In Scenario B, where 11% of cycles have zero capacity ($C(t)=0$), planned engines ready for maintenance were blocked from entering the hangar if cycle $t+1$ had $C(t+1)=0$ or ongoing corrective repairs. The blocked engines continued operating until their true RUL expired, causing catastrophic failures in the queue. Each failure triggered a 6-cycle corrective repair ($D_{\text{fail}}=6$, taking absolute priority), which further locked out subsequent planned jobs. This generated an endogenous failure cascade: queue failures in Scenario B exploded from 0.00 to 272.2, and fleet cost surged from \$1.34M to \$6.57M. The strict multi-cycle dispatch rule was therefore permanently reverted in favor of the resilient canonical v1 dispatch architecture where reservations guide forward scheduling while greedy priority handles real-time shop execution. Full benchmark figures from this experiment are preserved in `docs/results_final_8b_failed.json` as a documented negative result.
 
 ---
 
@@ -1100,13 +1122,13 @@ The application initializes in under 2 seconds by leveraging `@st.cache_data` on
 ---
 
 ### 9.4 Verification Suite
-The dashboard is verified by automated pytest tests in `tests/test_dashboard.py`, confirming:
+The dashboard and shared service logic are verified by automated pytest tests across 8 test suites, confirming:
 1. Underlying file existence (`results_final.json`, `oof_predictions_L30.csv`, `decision_log.jsonl`, `phase7_results.json`).
 2. Exact cost decomposition conservation across all scenarios and policies:
    $$\text{Mean Cost} \equiv C_{\text{pm}} + C_{\text{spare}} + C_{\text{down}} + C_{\text{fail}} \quad (\Delta = \$0.0000)$$
 3. Trajectory column schemas, monotonicity ($upper \ge lower$), and 100-engine coverage.
 4. Decision log record keys and E-017 fixture integrity.
-5. All 32 unit tests pass across the entire repository suite (`tests/test_simulator.py`, `tests/test_agents.py`, `tests/test_dashboard.py`, `tests/test_agent_tools.py`, `tests/test_agentic_graph.py`).
+5. All 62 unit and integration tests pass across the entire repository suite (`tests/test_simulator.py`, `tests/test_agents.py`, `tests/test_dashboard.py`, `tests/test_agent_tools.py`, `tests/test_agentic_graph.py`, `tests/test_service.py`, `tests/test_api.py`, `tests/test_web_smoke.py`).
 
 ---
 
@@ -1175,17 +1197,17 @@ py demo.py --engine 24 --agentic --llm fake
 
 #### Automated 31-Engine Benchmark Evaluation
 ```bash
-py scratch/eval_agentic.py
+py scripts/eval_agentic.py --llm fake
 ```
 Outputs tabular comparison and writes structured metrics to `outputs/agentic_eval.json`.
 
 #### Full Pytest Test Suite
 ```bash
-# Run agentic graph tests (6 tests)
+# Run agentic graph tests (17 tests)
 py -m pytest tests/test_agentic_graph.py -v
 
-# Run entire repository test suite (32 tests)
-py -m pytest tests/
+# Run entire repository test suite (62 tests)
+py -m pytest
 ```
 
 #### Interactive Dashboard
@@ -1217,7 +1239,7 @@ To enable live Groq LLM API calls with the LangGraph orchestrator:
 3. **Verify Environment Configuration:**
    Run the verification utility to test credentials and Groq connectivity:
    ```bash
-   py scratch/check_env.py
+   py scripts/check_env.py
    ```
 
 ---
@@ -1244,7 +1266,9 @@ The interactive **Operations Control Room** web application provides an intuitiv
    Ensure all dependencies are installed in your virtual environment:
    ```bash
    pip install -r requirements.txt
+   playwright install chromium
    ```
+   *(Playwright Chromium powers automated headless browser smoke testing via `pytest tests/test_web_smoke.py`).*
 
 2. **Environment Configuration (`.env`):**
    Copy `.env.example` to `.env` and configure your Groq API credentials:
@@ -1254,7 +1278,7 @@ The interactive **Operations Control Room** web application provides an intuitiv
    Add your credentials in `.env`:
    ```env
    GROQ_API_KEY=your_actual_api_key_here
-   GROQ_MODEL=openai/gpt-oss-120b
+   GROQ_MODEL=llama-3.3-70b-versatile
    GROQ_FALLBACK_MODEL=llama-3.1-8b-instant
    ```
    > [!IMPORTANT]
@@ -1283,23 +1307,23 @@ Launch the web app using the one-click platform scripts:
 
 Once started, open [http://localhost:8000](http://localhost:8000) in your browser. API documentation is accessible at [http://localhost:8000/docs](http://localhost:8000/docs).
 
-### 11.3 The Four Canonical Demo Scenarios
+### 11.3 The Four Canonical Demo Scenarios & Recommended Demo Order
 
-In the **Decision Console** (or via the Quick Walkthrough buttons on the Start Here page), select from four pre-configured operational scenarios:
+In the **Decision Console** (or via the Quick Walkthrough buttons on the Start Here page), walk through the scenarios in this recommended demonstration order:
 
-1. **⚡ Scenario 1: Engine #24 at Cycle 186 (Normal Urgency / Critical Degradation)**
+1. **🛫 Step 1: Scenario 2 — Engine #24 at Cycle 60 (Outside Planning Horizon)**
+   - **Configuration:** Unit 24, Flight Cycle 60, Spare Lead Time $L=8$, Technician Slots $[16, 22]$.
+   - **Operational Context:** Healthy early-life engine ($RUL \approx 123.4$ cycles). Because the predicted RUL exceeds the operational planning horizon ($W + L = 60 + 8 = 68$ cycles), no maintenance planning is required. The UI cleanly presents an informative banner: *"No maintenance needed yet. Predicted RUL (123.4 cycles) is above the planning horizon (68 cycles = lead time 8 + window 60). The agents start planning when it drops below this."* Agents remain safely idle without errors.
+
+2. **⚡ Step 2: Scenario 1 — Engine #24 at Cycle 186 (Normal Urgency / Critical Degradation)**
    - **Configuration:** Unit 24, Flight Cycle 186, Spare Lead Time $L=8$, Technician Slots $[16, 22]$.
    - **Operational Context:** The engine is nearing end-of-life ($RUL \approx 19.1$ cycles). The multi-agent graph coordinates prognostic risk assessment, spare parts logistics, and maintenance crew availability to recommend an overhaul at cycle 202 (+16 offset), minimizing the long-run renewal cost rate ($C(s)/E(s)$).
 
-2. **🛫 Scenario 2: Engine #24 at Cycle 60 (Outside Planning Horizon)**
-   - **Configuration:** Unit 24, Flight Cycle 60, Spare Lead Time $L=8$, Technician Slots $[16, 22]$.
-   - **Operational Context:** Healthy early-life engine ($RUL \approx 123.4$ cycles). Because the predicted RUL exceeds the operational planning horizon ($W + L = 60 + 8 = 68$ cycles), no maintenance planning is required. The UI cleanly presents an informative banner: *"No maintenance needed yet. Predicted RUL (123.4 cycles) is above the planning horizon (68 cycles). The agents start planning when it drops below this."* Agents remain safely idle without errors.
-
-3. **🚫 Scenario 3: Engine #24 with Technicians=[100] (Severe Crew Bottleneck / Escalation)**
+3. **🚫 Step 3: Scenario 3 — Engine #24 with Technicians=[100] (Severe Crew Bottleneck / Escalation)**
    - **Configuration:** Unit 24, Flight Cycle 186, Spare Lead Time $L=8$, Technician Slots $[100]$.
-   - **Operational Context:** All immediate maintenance crew slots are booked. The Resource Agent detects that no feasible window exists before predicted failure ($186 + 19.1 = 205.1$), escalating the requirement to emergency shop recovery.
+   - **Operational Context:** All immediate maintenance crew slots are booked. The Resource Agent detects that no feasible window exists before predicted failure ($186 + 19.1 = 205.1$), escalating the requirement to emergency shop recovery and scheduling cycle 286.
 
-4. **🎯 Scenario 4: Section 14 E-017 Benchmark Fixture**
+4. **🎯 Step 4: Scenario 4 — Section 14 E-017 Benchmark Fixture**
    - **Configuration:** Unit 17 Fixture ($RUL = 28.0$, empirical interval $[21, 35]$, Lead Time $L=8$, Technician Slots $[16, 22]$).
    - **Operational Context:** Canonical test fixture from Section 14. The agent team validates that cycle 16 is feasible, risk-free ($P(\text{failure}) = 0.0\%$), and achieves the minimum cost rate ($C(s)/E(s) = \$18.38/\text{cycle}$).
 
@@ -1312,9 +1336,16 @@ If external network connectivity is unavailable, API rate limits are encountered
    - The server streams pre-recorded full-trace executions from `outputs/demo_replays/` via `/api/agentic/replay` with realistic pacing (~1s delay per step).
    - Pre-record demo scenarios at any time prior to an offline presentation by running:
      ```bash
-     py scratch/record_demos.py
+     py scripts/record_demos.py
      ```
 2. **Deterministic Fake Model:**
    - In the Decision Console under LLM Backend, select **"Fake (Offline Scripted)"**.
    - The complete LangGraph multi-agent loop executes deterministically offline without API keys or internet access.
+
+### 11.5 System Boundaries & Structural Nuances
+
+1. **Single Degradation Physics:** Evaluated on NASA C-MAPSS FD001 (sea-level, single fault mode: HPC degradation). Complex multi-condition operating regimes (e.g., FD002/FD004) require condition-invariant normalization.
+2. **Finite Rolling Horizon ($W=60$):** Maintenance candidates are evaluated up to 60 cycles forward. Failures occurring beyond the horizon are planned in subsequent rolling cycles.
+3. **Empirical Non-Conformal Intervals:** Prognostic intervals are empirical binned-residual quantiles derived from 5-fold cross-validated out-of-fold errors, providing practical asymmetric bounds rather than formal exchangeable conformal guarantees.
+4. **Discrete Calendar Shifts:** Technician availability is scheduled on discrete flight-cycle shifts rather than continuous hourly timestamps.
 
