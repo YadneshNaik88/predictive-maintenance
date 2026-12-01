@@ -15,3 +15,5 @@ outputs/decision_log_full.jsonl
 # Browser cache & profiles
 chrome_profile/
 
+
+scratch/ablation_runs/

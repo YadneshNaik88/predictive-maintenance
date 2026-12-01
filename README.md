@@ -1349,3 +1349,31 @@ If external network connectivity is unavailable, API rate limits are encountered
 3. **Empirical Non-Conformal Intervals:** Prognostic intervals are empirical binned-residual quantiles derived from 5-fold cross-validated out-of-fold errors, providing practical asymmetric bounds rather than formal exchangeable conformal guarantees.
 4. **Discrete Calendar Shifts:** Technician availability is scheduled on discrete flight-cycle shifts rather than continuous hourly timestamps.
 
+---
+
+## 12. Supplementary Ablations
+
+Controlled like-for-like ablations over training RUL cap and LSTM depth were executed via `notebooks/run_ablations.py` across seeds `42, 43, 44` using the identical preprocessing pipeline, train-only MinMaxScaler, 80/20 engine-level split, and champion hyperparameters (`hidden_size=64`, `dropout=0.2`, `lr=0.001`, `batch_size=64`, `patience=8`, `max_epochs=60`, `L=30`). All models were scored uniformly against both held-out references: **Capped True RUL (`min(RUL, 125)`)** and **Raw True RUL (`RUL_FD001.txt`)**.
+
+### Experiment A: RUL Capping Ablation (`num_layers = 2`, mean ± std over 3 seeds)
+
+| Cap Level | Val MAE (Native) | Test MAE (Cap 125) | Test RMSE (Cap 125) | Test NASA (Cap 125) | Test MAE (Raw) | Test RMSE (Raw) | Test NASA (Raw) | Best Epoch | Epochs Trained |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `cap=100` | `5.67 ± 0.07` | `11.55 ± 0.05` | `15.31 ± 0.08` | `266.4 ± 4.6` | `12.62 ± 0.05` | `17.56 ± 0.09` | `394.7 ± 8.5` | `18.0 ± 1.6` | `26.0 ± 1.6` |
+| **`cap=125` (Champion)** | `8.98 ± 0.16` | **`9.75 ± 0.12`** | **`13.01 ± 0.11`** | `282.8 ± 14.6` | **`10.82 ± 0.12`** | **`14.44 ± 0.10`** | **`324.3 ± 9.0`** | `22.0 ± 4.3` | `30.0 ± 4.3` |
+| `cap=150` | `12.09 ± 0.14` | `11.59 ± 0.22` | `16.13 ± 0.20` | `599.5 ± 39.7` | `12.11 ± 0.23` | `16.76 ± 0.11` | `619.3 ± 32.4` | `16.7 ± 5.6` | `24.7 ± 5.6` |
+| `none` (raw, scale 361) | `15.48 ± 0.86` | `15.36 ± 1.77` | `23.07 ± 2.85` | `1529.7 ± 349.2` | `15.33 ± 1.54` | `22.77 ± 2.48` | `1477.3 ± 320.6` | `15.7 ± 6.8` | `23.7 ± 6.8` |
+
+### Experiment B: LSTM Depth Ablation (`cap = 125`, mean ± std over 3 seeds)
+
+| Depth | Val MAE (Native) | Test MAE (Cap 125) | Test RMSE (Cap 125) | Test NASA (Cap 125) | Test MAE (Raw) | Test RMSE (Raw) | Test NASA (Raw) | Best Epoch | Epochs Trained |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `layers=1` | `9.49 ± 0.03` | `9.90 ± 0.45` | `13.32 ± 0.39` | **`278.3 ± 18.6`** | `10.96 ± 0.46` | `14.82 ± 0.39` | `326.6 ± 22.7` | `20.0 ± 4.9` | `28.0 ± 4.9` |
+| **`layers=2` (Champion)** | `8.98 ± 0.16` | **`9.75 ± 0.12`** | **`13.01 ± 0.11`** | `282.8 ± 14.6` | **`10.82 ± 0.12`** | **`14.44 ± 0.10`** | **`324.3 ± 9.0`** | `22.0 ± 4.3` | `30.0 ± 4.3` |
+| `layers=3` | **`8.94 ± 0.07`** | `9.82 ± 0.15` | `13.48 ± 0.38` | `347.6 ± 77.2` | `10.89 ± 0.15` | `14.71 ± 0.13` | `384.1 ± 65.5` | `23.0 ± 5.7` | `31.0 ± 5.7` |
+
+**Findings:** `cap=125` clearly outperforms all alternative caps on both MAE and RMSE across both scoring references as well as Raw NASA score (`324.3` vs `394.7`–`1477.3`). Across depths, `layers=2` achieves the lowest mean Test MAE/RMSE and lowest seed variance, though depth differences (`1`, `2`, `3` layers) remain within 1 standard deviation across seeds. Full structured tables and charts are stored in `outputs/ablation_cap_depth.{csv,json,md}` and `outputs/eda_plots/ablation_{cap,depth}.png`.
+
+> **Baseline Reproducibility Note:** The ablation baseline (`cap=125`, `layers=2`, Test MAE `9.75 ± 0.12`, Val MAE `8.98 ± 0.16`) differs from the canonical checkpoint in `outputs/best_lstm_model.pt` (Test MAE `10.20`, Val MAE `8.7577`, best epoch `35/43`) solely because `notebooks/run_ablations.py` passes an isolated `DataLoader` `torch.Generator` (`generator=dl_gen`) rather than sharing the global PyTorch RNG, which alters mini-batch order and dropout-mask pairing per epoch. Re-running `seed=42` in memory with `notebooks/run_training.py`'s global `DataLoader` RNG reproduced the canonical result bit-for-bit (`best_epoch=35`, `epochs_trained=43`, Val MAE `8.7577`, Test MAE `10.2004`). Because run-to-run variation in Test MAE is roughly half a cycle (~0.45–0.5 cycles), only differences larger than that should be interpreted as real effects.
+
+
